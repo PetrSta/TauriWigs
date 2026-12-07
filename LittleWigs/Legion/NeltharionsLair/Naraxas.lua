@@ -35,7 +35,7 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	self:CDBar(199178, 54) -- Spiked Tongue
+	self:CDBar(199178, 50) -- Spiked Tongue
 	self:CDBar(205549, 8) -- Rancid Maw
 	self:CDBar(210150, 13) -- Toxic Retch
 	self:CDBar(-12527, 6, -12527, 209906) -- Wormspeaker Devout: spell_shadow_ritualofsacrifice / Fanatic's Sacrifice / icon 136189
@@ -61,8 +61,8 @@ do
 	end
 	function mod:SpikedTongue(args)
 		self:CDBar(199178, 6, CL.cast:format(args.spellName))
-		self:CDBar(205549, 19)
-		self:CDBar(210150, 17)
+		self:CDBar(205549, 15) -- after Spiked Tongue: 17.6, 17.5, 15.7
+		self:CDBar(210150, 13) -- after Spiked Tongue: 20.3, 21.3, 13.6
 		self:CDBar(199178, 56)
 		self:GetUnitTarget(printTarget, 0.4, args.sourceGUID)
 		for unit in self:IterateGroup() do
@@ -106,13 +106,13 @@ function mod:ToxicRetchStart(args)
 end
 
 function mod:ToxicRetch(args)
-	self:CDBar(args.spellId, 14) -- pull:12.1, 17.0, 14.6, 24.3, 14.5, 14.6
+	self:CDBar(args.spellId, 12) -- Tauri, success to next start: 13.6, 12.0, 12.0, 12.0, 12.0, 11.9
 end
 
 function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
 	if spellId == 199817 then -- Call Minions
 		self:ScheduleTimer("Message", 4, -12527, "Attention", "Info", CL.incoming:format(self:SpellName(-12527)), 209906)
-		self:ScheduleTimer("Bar", 4, -12527, 68, -12527, 209906) -- spell_shadow_ritualofsacrifice / Fanatic's Sacrifice / icon 136189
+		self:ScheduleTimer("Bar", 4, -12527, 65, -12527, 209906) -- spell_shadow_ritualofsacrifice / Fanatic's Sacrifice / icon 136189
 	end
 end
 

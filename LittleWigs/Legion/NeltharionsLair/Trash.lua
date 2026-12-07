@@ -196,10 +196,10 @@ do
 		if t-prev > 13 then
 			prev = t
 			self:Message(args.spellId, "Urgent", "Warning", CL.casting:format(args.spellName))
-			self:CDBar(args.spellId, 15.5)
-			self:CDBar(193505, 13.2)
-			self:CastBar(193505, 29.7)
-			self:CastBar(226296, 31)
+			self:CDBar(args.spellId, 16.5)
+			self:CDBar(193505, 14.5)
+			self:CastBar(193505, 31.5)
+			self:CastBar(226296, 33.5)
 		else
 			self:Message(args.spellId, "Urgent", "Warning", CL.casting:format(args.spellName))
 		end
@@ -214,9 +214,9 @@ do
 			prev = t
 			self:Message(args.spellId, "Important", "Long", CL.casting:format(args.spellName))
 			self:CDBar(226296, 1.3)
-			self:CDBar(193505, 15.5)
+			self:CDBar(193505, 16.5)
 			self:CastBar(226296, 29.7)
-			self:CastBar(193505, 31)
+			self:CastBar(193505, 33.5)
 		else
 			self:Message(args.spellId, "Important", "Long", CL.casting:format(args.spellName))
 		end
@@ -232,8 +232,8 @@ end
 
 -- Emberhusk Dominator
 function mod:EmberSwipe(args)
-	self:CDBar(args.spellId, 9)
-	self:CastBar(226406, 18)
+	self:CDBar(args.spellId, 10)
+	self:CastBar(226406, 20)
 end
 
 -- Rockback Gnasher
@@ -285,7 +285,7 @@ do
 		
 		for i = 1, 8 do
 			if self:BarTimeLeft(CL.count:format(self:SpellName(193585), i)) < 1 then
-				self:Bar(193585, 21.5, CL.count:format(self:SpellName(193585), i))
+				self:Bar(193585, 20, CL.count:format(self:SpellName(193585), i))
 				break
 			end
 		end

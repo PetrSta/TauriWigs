@@ -8,19 +8,8 @@ if not mod then return end
 mod:RegisterEnableMob(91007)
 mod.engageId = 1793
 
-local MagmaWaveCount = 0
-local CrystalSpikesCount = 0
-local LandslideCount = 0
-local MoltenCrashCount = 0
-local MagmaSculptorCount = 0
-
-local timers = {
-	[200551] = {21.80, 21.84, 33.30, 21.85, 21.78, 26.62, 21.80, 32.75, 29.07, 21.81, 26.82, 22.86, 38.68, 21.82, 21.83, 26.55, 21.81, 32.67, 26.62, 21.84, 21.83, 26.66, 21.82, 23.84, 21.82, 35.78}, -- Crystal Spikes
-	[200637] = {74.49, 71.51, 77.56, 71.51, 75.12, 71.50, 71.52, 87.89, 71.50}, -- Magma Sculptor
-	[200700] = {17.00, 18.60, 23.64, 17.03, 17.02, 19.20, 16.98, 17.00, 17.01, 30.15, 17.03, 17.02, 16.99, 17.02, 17.02, 16.98, 27.50, 17.04, 17.02, 19.20, 16.99, 17.01, 17.03, 30.05, 17.07, 16.91, 18.37, 17.95, 17.02, 17.02, 26.24, 17.02, 16.99, 17.01, 18.67}, -- Landslide
-	[200732] = {17.03, 18.57, 23.61, 17.05, 17.04, 28.72, 7.48, 16.94, 17.07, 30.13, 17.02, 17.05, 26.24, 7.77, 16.99, 16.98, 27.52, 17.04, 17.02, 28.65, 7.52, 17.01, 17.05, 30.05, 17.00, 16.97, 27.31, 9.02, 16.99, 17.06, 26.20, 17.03, 17.06, 16.97}, -- Molten Crash
-	[200404] = {66.05, 65.96, 65.98, 66.00, 65.99, 66.01, 66.84, 66.13, 67.24}, -- Magma Wave
-}
+-- Tauri: fixed intervals, Landslide/Molten Crash sometimes skip a cycle (bars end early then)
+local prevMoltenCrash = 0
 --------------------------------------------------------------------------------
 -- Initialization
 --
@@ -48,8 +37,7 @@ function mod:OnBossEnable()
 	self:Log("SPELL_AURA_APPLIED", "BurningHatred", 200154)
 	self:Log("SPELL_AURA_REMOVED", "BurningHatredRemoved", 200154)
 	self:Log("SPELL_CAST_START", "CrystalSpikes", 200551)
-	self:Log("SPELL_CAST_START", "MagmaWave", 200404)
-	self:Log("SPELL_CAST_START", "MagmaWavePreCast", 200418)
+	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", nil, "boss1") -- Magma Wave (200418), no CLEU cast start on Tauri
 	self:Log("SPELL_CAST_START", "MagmaSculptor", 200637)
 	self:Log("SPELL_AURA_APPLIED", "LavaGeyserDamage", 216407)
 	self:Log("SPELL_PERIODIC_DAMAGE", "LavaGeyserDamage", 216407)
@@ -58,16 +46,12 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	self:CDBar(200551, 5.86) -- Crystal Spikes
-	self:CDBar(200637, 10.72, CL.big_add) -- Magma Sculptor
+	prevMoltenCrash = 0
+	self:CDBar(200551, 4.4) -- Crystal Spikes
+	self:CDBar(200637, 8.9, CL.big_add) -- Magma Sculptor
 	self:CDBar(200700, 16.36) -- Landslide
 	self:CDBar(200732, 19.58) -- Molten Crash
-	self:CDBar(200404, 68.01) -- Magma Wave
-	MagmaWaveCount = 1
-	CrystalSpikesCount = 1
-	LandslideCount = 1
-	MoltenCrashCount = 1
-	MagmaSculptorCount = 1
+	self:CDBar(200404, 61) -- Magma Wave
 end
 
 --------------------------------------------------------------------------------
@@ -82,20 +66,21 @@ end
 
 function mod:MagmaSculptor(args)
 	self:Message(args.spellId, "yellow", "Alert", CL.incoming:format(CL.big_add))
-	self:Bar(args.spellId, timers[args.spellId][MagmaSculptorCount], CL.big_add)
-	MagmaSculptorCount = MagmaSculptorCount + 1
+	self:Bar(args.spellId, 71, CL.big_add) -- 71.0, 71.1
 end
 
 function mod:MoltenCrash(args)
 	self:Message(args.spellId, "Personal", "Alert")
-	self:Bar(args.spellId, timers[args.spellId][MoltenCrashCount])
-	MoltenCrashCount = MoltenCrashCount + 1
+	local t = GetTime()
+	if t - prevMoltenCrash > 5 then -- sometimes cast twice in a row, time the bar from the first one
+		prevMoltenCrash = t
+		self:CDBar(args.spellId, 17) -- 17.1, 17.3, 17.0, 17.2, skipped cycles give 34 / 51
+	end
 end
 
 function mod:Landslide(args)
 	self:Message(args.spellId, "orange", "Alarm")
-	self:Bar(args.spellId, timers[args.spellId][LandslideCount])
-	LandslideCount = LandslideCount + 1
+	self:CDBar(args.spellId, 17) -- 17.1, 17.1, 17.0, 17.0, skipped cycles give 34 / 51
 end
 
 function mod:BurningHatred(args)
@@ -115,19 +100,16 @@ end
 
 function mod:CrystalSpikes(args)
 	self:Message(args.spellId, "yellow", "Alarm")
-	self:Bar(args.spellId, timers[args.spellId][CrystalSpikesCount])
-	CrystalSpikesCount = CrystalSpikesCount + 1
+	self:Bar(args.spellId, 21.5) -- 21.5 - 21.6
 end
 
-function mod:MagmaWavePreCast(args)
-	self:Message(200404, "red") -- Magma Wave
-	self:PlaySound(200404, "long") -- Magma Wave
-end
-
-function mod:MagmaWave(args)
-	self:CastBar(200404, 6)
-	self:Bar(args.spellId, timers[args.spellId][MagmaWaveCount])
-	MagmaWaveCount = MagmaWaveCount + 1
+function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
+	if spellId == 200418 then -- Magma Wave
+		self:Message(200404, "red")
+		self:PlaySound(200404, "long")
+		self:CastBar(200404, 6)
+		self:CDBar(200404, 59.5) -- 60.5, 59.9
+	end
 end
 
 do

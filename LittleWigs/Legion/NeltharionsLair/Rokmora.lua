@@ -60,8 +60,8 @@ function mod:OnEngage()
 	SkitterMarked = {}
 	SkitterMarks = { [8] = true, [7] = true, [6] = true, [5] = true }
 	ShatterCount = 1
-	self:CDBar(188169, 28) -- Razor Shards
-	self:CDBar(188114, 23) -- Shatter
+	self:CDBar(188169, 25) -- Razor Shards
+	self:CDBar(188114, 20) -- Shatter
 end
 
 --------------------------------------------------------------------------------
