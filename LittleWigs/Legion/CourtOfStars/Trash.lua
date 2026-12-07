@@ -400,7 +400,7 @@ local mobList = {
     ["104270"] = { cdBar = 225100, cdBarDuration = 9.9 },
     ["104275"] = { cdBar = 209378, cdBarDuration = 10 },
     ["104274"] = { cdBar = 207980, cdBarDuration = 4 },
-    ["105715"] = { cdBar = 212784, cdBarDuration = 7.8 },
+    ["105715"] = { cdBar = 212784, cdBarDuration = 9.4 },
     ["104273"] = { cdBar = 207979, cdBarDuration = 6 },
     ["104278"] = { cdBar = 211464, cdBarDuration = 12 },
     ["104300"] = { cdBars = { 211470, 211473 }, cdBarDurations = { 7.7, 34 }, tankOnly = { [211473] = true } }, -- Shadow Slash bar only for tanks (same as ShadowSlash handler)

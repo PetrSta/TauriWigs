@@ -67,10 +67,10 @@ end
 function mod:Warmup(event, msg)
 	if msg == L.warmup_trigger then
 		self:UnregisterEvent(event)
-		self:Bar("warmup", 12.3, CL.active, "inv_helm_mask_fittedalpha_b_01_nightborne_01")
+		self:Bar("warmup", 11.1, CL.active, "inv_helm_mask_fittedalpha_b_01_nightborne_01")
 	end
 	if msg == L.warmup_trigger2 then
-		self:Bar("warmup", 34.3, CL.active, "inv_helm_mask_fittedalpha_b_01_nightborne_01")
+		self:Bar("warmup", 33.2, CL.active, "inv_helm_mask_fittedalpha_b_01_nightborne_01")
 	end
 end
 
