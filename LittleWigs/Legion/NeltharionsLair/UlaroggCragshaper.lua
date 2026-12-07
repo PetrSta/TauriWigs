@@ -33,9 +33,9 @@ if L then
 	L.bellow_desc = 193375
 	L.bellow_icon = 193375
 
-	L.custom_on_idol_marker = "Real idol marker"
-	L.custom_on_idol_marker_desc = "During Stance of the Mountain, marks the Bellowing Idol Ularogg hides in with a skull, guessed as the last idol spawned. All idols' nameplates must have been seen for the mark to be right. Requires leader or assist."
-	L.custom_on_idol_marker_icon = 8
+	L.custom_off_idol_marker = "Real idol marker"
+	L.custom_off_idol_marker_desc = "During Stance of the Mountain, marks the Bellowing Idol Ularogg hides in with a skull, guessed as the last idol spawned. All idols' nameplates must have been seen for the mark to be right. Requires leader or assist."
+	L.custom_off_idol_marker_icon = 8
 end
 
 --------------------------------------------------------------------------------
@@ -48,7 +48,7 @@ function mod:GetOptions()
 		198496, -- Sunder
 		198428, -- Strike of the Mountain
 		"bellow",
-		"custom_on_idol_marker",
+		"custom_off_idol_marker",
 	}
 end
 
@@ -89,7 +89,7 @@ function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
 		self:StopBar(198428) -- Strike of the Mountain
 		self:StopBar(CL.count:format(self:SpellName(198564), StanceCount)) -- Stance of the Mountain
 		self:Message(198564, "Attention", "Long")
-		if self:GetOption("custom_on_idol_marker") then
+		if self:GetOption("custom_off_idol_marker") then
 			bestIdolUID = -1
 			self:RegisterTargetEvents("IdolMark")
 		end
