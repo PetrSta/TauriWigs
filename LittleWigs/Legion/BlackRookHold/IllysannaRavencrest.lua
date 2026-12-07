@@ -11,10 +11,8 @@ mod:RegisterEnableMob(98696)
 
 local DarkRushIconCount = 0
 local EyeBeamCount = 0
-local BeamCount = 0
-local VengefulShearCount = 0
-local DarkRushCount = 0
-local BrutalGlaiveCount = 0
+local firstStage = true
+local onLedge = false
 local EyeBeam = {}
 --------------------------------------------------------------------------------
 -- Initialization
@@ -43,6 +41,7 @@ function mod:OnBossEnable()
 	self:Log("SPELL_CAST_START", "VengefulShear", 197418)
 	self:Log("SPELL_CAST_START", "ArcaneBlitz", 197797)
 	self:Log("SPELL_CAST_START", "BonecrushingStrike", 197974)
+	self:Log("SPELL_CAST_SUCCESS", "DarkRush", 197478)
 	self:Log("SPELL_AURA_APPLIED", "DarkRushApplied", 197478)
 	self:Log("SPELL_AURA_REMOVED", "DarkRushRemoved", 197478)
 	self:RegisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT", "CheckBossStatus")
@@ -54,16 +53,15 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	self:Bar(197546, 6.4) -- Brutal Glaive
-	self:Bar(197418, 9.2) -- Vengeful Shear
-	self:CDBar(197478, 12.6) -- Dark Rush
-	self:CDBar("stages", 37, -12281, 131347)
+	self:Bar(197546, 5.4) -- Brutal Glaive -- Tauri: 5.6, 5.6, 5.4
+	self:Bar(197418, 8.1) -- Vengeful Shear -- Tauri: 8.4, 8.1, 8.4
+	self:CDBar(197478, 12) -- Dark Rush -- Tauri: 12.2, 12.2, 12.0
+	-- Energy starts at 50 and gains 1/s, she jumps ~5.5s after reaching 100. Tauri: 55.7, 54.9, 55.6
+	self:CDBar("stages", 54, -12281, 131347)
 	DarkRushIconCount = 0
-	EyeBeamCount = 1
-	BeamCount = 0
-	VengefulShearCount = 0
-	DarkRushCount = 0
-	BrutalGlaiveCount = 0
+	EyeBeamCount = 0
+	firstStage = true
+	onLedge = false
 	self:ScheduleTimer("StopTimer", 1)
 end
 
@@ -93,17 +91,20 @@ function mod:BeamTimer()
 	self:PrimaryIcon(197674, nil)
 end
 
+-- Drop bars that would only end right before the leap (she doesn't cast them).
+-- Tauri: last cast before the leap is ~7s before it (Shear), a Glaive due ~1s before it never came.
 function mod:StopTimer()
-	BrutalGlaiveTimeLeft = self:BarTimeLeft(197546)
-	VengefulShearTimeLeft = self:BarTimeLeft(197418)
-	DarkRushTimeLeft = self:BarTimeLeft(197478)
-	EyeBeamTimeLeft = self:BarTimeLeft(-12281)
-	if BrutalGlaiveTimeLeft > EyeBeamTimeLeft - 6 then
-		self:StopBar(197546)
-	elseif VengefulShearTimeLeft > EyeBeamTimeLeft - 6 then
-		self:StopBar(197418)
-	elseif DarkRushTimeLeft > EyeBeamTimeLeft - 6 then
-		self:StopBar(197478)
+	local stageTimeLeft = self:BarTimeLeft(-12281)
+	if stageTimeLeft > 0 then
+		if self:BarTimeLeft(197546) > stageTimeLeft - 3 then
+			self:StopBar(197546)
+		end
+		if self:BarTimeLeft(197418) > stageTimeLeft - 3 then
+			self:StopBar(197418)
+		end
+		if self:BarTimeLeft(197478) > stageTimeLeft - 3 then
+			self:StopBar(197478)
+		end
 	end
 	self:ScheduleTimer("StopTimer", 1)
 end
@@ -127,30 +128,15 @@ do
 		end
 	end
 	function mod:BrutalGlaive(args)
-		self:CDBar(args.spellId, 15.8)
-		self:CDBar(197418, 2.82)
-		if BeamCount == 1 and BrutalGlaiveCount == 1 then
-			self:CDBar(args.spellId, 16.82)
-			self:CDBar(197418, 3.44)
-		elseif BeamCount == 1 and BrutalGlaiveCount == 2 then
-			self:CDBar(args.spellId, 13.48)
-			self:CDBar(197418, 2.83)
-		elseif BeamCount == 1 and BrutalGlaiveCount == 3 then
-			self:CDBar(args.spellId, 18.03)
-			self:CDBar(197418, 2.81)
-		elseif BeamCount == 1 and BrutalGlaiveCount == 4 then
-			self:CDBar(args.spellId, 13.44)
-			self:CDBar(197418, 2.87)
-		elseif BeamCount == 1 and BrutalGlaiveCount == 5 then
-			self:CDBar(args.spellId, 18.05)
-			self:CDBar(197418, 2.80)
-		elseif BeamCount == 1 and BrutalGlaiveCount == 6 then
-			self:CDBar(197418, 2.83)
+		-- Tauri: 17.6, 16.5 / 25.8, 16.1, 16.5, 15.0 (pushed back by Shear and Dark Rush, see below)
+		self:CDBar(args.spellId, 15)
+		-- Shear can't come sooner than right after the 2s Glaive cast. Tauri: 2.3 - 2.9
+		if self:BarTimeLeft(197418) < 2.3 then
+			self:CDBar(197418, 2.3)
 		end
 		self:GetUnitTarget(printTarget, 0.3, args.sourceGUID)
 	end
 	function mod:BrutalGlaiveSuccess(args)
-		BrutalGlaiveCount = BrutalGlaiveCount + 1
 		self:PrimaryIcon(197546, nil)
 	end
 end
@@ -161,9 +147,6 @@ do
 		list[#list+1] = args.destName
 		if #list == 1 then
 			self:ScheduleTimer("TargetMessage", 0.1, args.spellId, list, "Attention", "Info")
-		end
-		if BeamCount == 1 then
-			self:CDBar(args.spellId, 31.53)
 		end
 		if self:GetOption(DarkRushMarker) then
 			local icon = (DarkRushIconCount % 6) + 1
@@ -183,20 +166,28 @@ do
 end
 
 function mod:VengefulShear(args)
-	self:CDBar(args.spellId, 15.8)
+	-- Tauri: 11.1 when nothing else is cast in between, otherwise pushed back (17.7, 21.3, 16.5, 19.0)
+	self:CDBar(args.spellId, 11)
 	self:Message(args.spellId, "Important", "Warning")
-	if BeamCount == 1 and VengefulShearCount == 1 then
-		self:CDBar(args.spellId, 16.13)
-	elseif BeamCount == 1 and VengefulShearCount == 2 then
-		self:CDBar(args.spellId, 13.46)
-	elseif BeamCount == 1 and VengefulShearCount == 3 then
-		self:CDBar(args.spellId, 18.09)
-	elseif BeamCount == 1 and VengefulShearCount == 4 then
-		self:CDBar(args.spellId, 13.51)
-	elseif BeamCount == 1 and VengefulShearCount == 5 then
-		self:CDBar(args.spellId, 18.01)
+	-- Glaive can't come sooner than right after the 2.5s Shear cast. Tauri: 2.5, 2.5, 2.5
+	local glaiveLeft = self:BarTimeLeft(197546)
+	if glaiveLeft > 0 and glaiveLeft < 2.5 then
+		self:CDBar(197546, 2.5)
 	end
-	VengefulShearCount = VengefulShearCount + 1
+end
+
+function mod:DarkRush(args)
+	-- Nothing else is cast for 11s after Dark Rush. Tauri: Glaive/Shear 11.1, 11.1, 11.1, 11.1 after it
+	if self:BarTimeLeft(197546) < 11 then
+		self:CDBar(197546, 11)
+	end
+	if self:BarTimeLeft(197418) < 11 then
+		self:CDBar(197418, 11)
+	end
+	-- Only one Dark Rush before the first leap. Later Tauri: 30.1, 30.1
+	if not firstStage then
+		self:CDBar(args.spellId, 30)
+	end
 end
 
 function mod:RAID_BOSS_WHISPER(_, msg, sender)
@@ -211,33 +202,36 @@ end
 do
 	local prev = 0
 	local preva = 0
-	function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, spellGUID, spellId)
+	function mod:UNIT_SPELLCAST_SUCCEEDED(_, unit, _, _, spellGUID, spellId)
 		local t = GetTime()
-		if spellId == 197674 and EyeBeamCount < 4 and t-prev > 11 then
+		if spellId == 197674 and t-prev > 11 then -- Eye Beams
 			prev = t
-			self:StopBar(197546) -- Brutal Glaive
-			self:StopBar(197418) -- Vengeful Shear
-			self:CDBar(197674, 13, CL.count:format(self:SpellName(197674), EyeBeamCount))
 			EyeBeamCount = EyeBeamCount + 1
-		elseif spellId == 197674 and EyeBeamCount > 3 and t-prev > 11 then
-			prev = t
-			EyeBeamCount = 1
-			BeamCount = 1
-			VengefulShearCount = 1
-			DarkRushCount = 1
-			BrutalGlaiveCount = 1
+			-- Only 3 Eye Beams per Stage Two on Tauri. Tauri: 14.0, 14.0
+			if EyeBeamCount < 3 then
+				self:CDBar(197674, 14, CL.count:format(self:SpellName(197674), EyeBeamCount + 1))
+			end
+		elseif spellId == 197394 and unit == "boss1" and onLedge then -- Periodic Energize, back on the ground
+			-- Tauri: she lands ~3.3s after the 3rd Eye Beam ends; there is no 4th Eye Beam
+			onLedge = false
 			self:Message("stages", "Neutral", "Long", -12277, 210055)
-			self:CDBar("stages", 106, -12281, 131347)
-			self:Bar(197546, 6.92) -- Brutal Glaive
-			self:Bar(197418, 10.38) -- Vengeful Shear
-			self:CDBar(197478, 14) -- Dark Rush
-		elseif spellId == 197622 and t-preva > 1  then
+			-- Energy 0 -> 100 at 1/s + ~5.5s, never observed on Tauri (kills/wipes came earlier)
+			self:CDBar("stages", 105, -12281, 131347)
+			self:Bar(197546, 7.1) -- Brutal Glaive -- Tauri: 7.1, 7.1, 7.1
+			self:Bar(197418, 14.1) -- Vengeful Shear -- Tauri: 14.1, 14.1
+			self:CDBar(197478, 21.8) -- Dark Rush -- Tauri: 21.9, 21.9
+		elseif spellId == 197622 and t-preva > 1 then -- Phase 2 Jump
 			preva = t
+			firstStage = false
+			onLedge = true
+			EyeBeamCount = 0
 			self:StopBar(197546) -- Brutal Glaive
 			self:StopBar(197418) -- Vengeful Shear
-			self:Bar(197674, 2)
+			self:StopBar(197478) -- Dark Rush
+			self:Bar(197674, 1.6, CL.count:format(self:SpellName(197674), 1)) -- Tauri: 1.9, 1.7, 1.8
 			self:Message("stages", "Neutral", "Long", -12281, 131347)
-			self:CDBar("stages", 45.0, -12277, 210055)
+			-- Tauri: 45.3, 38.7 (wipe, 3rd beam ended early), 45.4
+			self:CDBar("stages", 45, -12277, 210055)
 		end
 	end
 end

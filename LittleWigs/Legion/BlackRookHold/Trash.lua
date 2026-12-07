@@ -106,7 +106,7 @@ function mod:OnBossEnable()
 	self:Log("SPELL_AURA_APPLIED", "RavenDiveApp", 214002)
 	self:Log("SPELL_AURA_APPLIED", "CommandingShout", 225998)
 	self:Log("SPELL_CAST_START", "CoupdeGrace", 214003)
-	self:Log("SPELL_CAST_START", "ArrowBarrage", 200343)
+	self:Log("SPELL_CAST_SUCCESS", "ArrowBarrage", 200343) -- Tauri: no SPELL_CAST_START, only SUCCESS (channel)
 	self:Log("SPELL_CAST_START", "Shoot", 193633)
 	self:Log("SPELL_CAST_START", "KnifeDance", 200291)
 	self:Log("SPELL_CAST_START", "DarkMending", 225573)
@@ -183,13 +183,16 @@ do
 	local prev = 0
 	function mod:CommandingShout(args)
 		local t = GetTime()
+		-- Tauri: recast every ~11s by Soul-torn Champion (11.1, 11.1, 11.1, 11.0, 11.2), ~22s by Commander Shemdah'sohn (22.0, 22.0, 44.1)
+		-- recasts on a living group are SPELL_AURA_REFRESH, so only the first recast is covered by the bar
+		local cd = self:MobId(args.sourceGUID) == 98706 and 21.5 or 10.5
 		if self:MobId(args.sourceGUID) == 98243 and args.sourceGUID == args.destGUID then
 			local unit = self:GetUnitIdByGUID(args.sourceGUID)
 			local raidIndex = unit and GetRaidTargetIndex(unit)
 			if raidIndex and raidIndex > 0 then
-				self:CDBar(225998, 30, CL.other:format(self:SpellName(225998), mark["{rt" .. raidIndex .. "}"]), 225998)
+				self:CDBar(225998, cd, CL.other:format(self:SpellName(225998), mark["{rt" .. raidIndex .. "}"]), 225998)
 				for i = 1, 8 do
-					if self:BarTimeLeft(CL.count:format(self:SpellName(225998), i)) > 29.5 then
+					if self:BarTimeLeft(CL.count:format(self:SpellName(225998), i)) > cd - 0.5 then
 						self:StopBar(CL.count:format(self:SpellName(225998), i))
 						break
 					end
@@ -205,7 +208,7 @@ do
 				prev = t
 				for i = 1, 8 do
 					if self:BarTimeLeft(CL.count:format(self:SpellName(225998), i)) < 1 then
-						self:Bar(225998, 30, CL.count:format(self:SpellName(225998), i))
+						self:Bar(225998, cd, CL.count:format(self:SpellName(225998), i))
 						--self:ScheduleTimer("Bar", 30, 225998, 30, CL.count:format(self:SpellName(225998), i))
 						break
 					end
@@ -223,8 +226,15 @@ function mod:CoupdeGrace(args)
 end
 
 -- Risen Archer
-function mod:ArrowBarrage(args)
-	self:Message(args.spellId, "Attention", "Warning", CL.casting:format(args.spellName))
+do
+	local prev = 0
+	function mod:ArrowBarrage(args)
+		local t = GetTime()
+		if t-prev > 2 then -- archers in a pack often channel at the same time
+			prev = t
+			self:Message(args.spellId, "Attention", "Warning", CL.casting:format(args.spellName))
+		end
+	end
 end
 
 -- Wrathguard Bladelord
@@ -233,11 +243,11 @@ do
 	local prev = 0
 	local function printTarget(self, name, guid)
 		local t = GetTime()
-		if t-prev > 38 then
+		if t-prev > 34 then
 			prev = t
 			self:TargetMessage(201139, name, "Personal", "Warning")
-			self:CDBar(201139, 20)
-			self:CastBar(201139, 40)
+			self:CDBar(201139, 16) -- Tauri: 16.5, 16.3, 16.2, 17.8, 18.0, 18.0
+			self:CastBar(201139, 35) -- Tauri (2 casts later): 35.9, 35.9, 35.8
 		elseif t-prev > 0 then
 			self:TargetMessage(201139, name, "Personal", "Warning")
 		end
@@ -285,7 +295,7 @@ end
 -- Risen Scout
 function mod:KnifeDance(args)
 	self:Message(args.spellId, "Important", "Alert", CL.casting:format(args.spellName))
-	self:CDBar(args.spellId, 20)
+	self:CDBar(args.spellId, 17.5) -- Tauri: 18.0, 18.0, 18.0, 17.9, 20.1
 end
 
 -- Ghostly Councilor
