@@ -5,6 +5,7 @@
 --TO do List Eye beam is completely missing in transcriptor logs in any means ??
 --Dark Rush and Eye beam Say's should be Tested
 --Arcane blitz warning message could be changed into "Interrupt (sourceGuid)"
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Illysanna Ravencrest", 1501, 1653)
 if not mod then return end
 mod:RegisterEnableMob(98696)
@@ -14,9 +15,14 @@ local EyeBeamCount = 0
 local firstStage = true
 local onLedge = false
 local EyeBeam = {}
--- Expected cast time (GetTime) of each pending bar, nil when the bar was stopped.
--- Unlike BarTimeLeft this stays known (negative) once a bar ran out and the cast is late.
-local nextCast = {}
+-- She can't start a cast while casting another one, see LittleWigs/CastQueue.lua.
+-- `cast` = time from the cast start until the next ability can start.
+local timers = ns.NewCastQueue(mod, {
+	{197546, cast = 2.2}, -- Brutal Glaive, Tauri: Shear 2.2 - 2.9 after it; goes first on a tie (6 of 6)
+	{197418, cast = 2.5}, -- Vengeful Shear, Tauri: Glaive 2.5, 2.5, 2.5 after it
+	-- Dark Rush, Tauri: nothing else is cast for 11.0 - 11.3 after it; it comes even during a Glaive cast
+	{197478, cast = 11, unblocked = true},
+})
 local groundAbilities = {197546, 197418, 197478} -- Brutal Glaive, Vengeful Shear, Dark Rush
 
 --------------------------------------------------------------------------------
@@ -68,10 +74,10 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	wipe(nextCast)
-	self:AbilityBar(197546, 5.4) -- Brutal Glaive -- Tauri: 5.6, 5.6, 5.4, 5.5
-	self:AbilityBar(197418, 8.1) -- Vengeful Shear -- Tauri: 8.4, 8.1, 8.4, 8.1
-	self:AbilityBar(197478, 12) -- Dark Rush -- Tauri: 12.2, 12.2, 12.0, 12.2
+	timers:Reset()
+	timers:Start(197546, 5.4) -- Brutal Glaive -- Tauri: 5.6, 5.6, 5.4, 5.5
+	timers:Start(197418, 8.1) -- Vengeful Shear -- Tauri: 8.4, 8.1, 8.4, 8.1
+	timers:Start(197478, 12) -- Dark Rush -- Tauri: 12.2, 12.2, 12.0, 12.2
 	-- Energy starts at 50 and gains 1/s, she jumps ~5s after reaching 100. Tauri: 55.7, 54.9, 55.6, 55.4
 	-- Corrected by the "Guards!" yell, see CHAT_MSG_MONSTER_YELL
 	self:CDBar("stages", 54.5, -12281, 131347)
@@ -80,35 +86,6 @@ function mod:OnEngage()
 	firstStage = true
 	onLedge = false
 	self:ScheduleTimer("StopTimer", 1)
-end
-
---------------------------------------------------------------------------------
--- Timer helpers
---
-
-function mod:AbilityBar(key, length)
-	nextCast[key] = GetTime() + length
-	self:CDBar(key, length)
-end
-
-function mod:StopAbilityBar(key)
-	nextCast[key] = nil
-	self:StopBar(key)
-end
-
--- Seconds until the ability is expected; negative when it is late, nil when its bar was stopped.
-function mod:AbilityTimeLeft(key)
-	local t = nextCast[key]
-	return t and t - GetTime()
-end
-
--- She can't start a cast while casting another one: when a pending (or late) ability
--- would come during the cast that just started, move its bar to the end of that cast.
-function mod:PushBack(key, castEnd)
-	local left = self:AbilityTimeLeft(key)
-	if left and left < castEnd then
-		self:AbilityBar(key, castEnd)
-	end
 end
 
 --------------------------------------------------------------------------------
@@ -143,9 +120,9 @@ function mod:StopTimer()
 	local stageTimeLeft = self:BarTimeLeft(-12281)
 	if stageTimeLeft > 0 then
 		for _, key in next, groundAbilities do
-			local left = self:AbilityTimeLeft(key)
+			local left = timers:TimeLeft(key)
 			if left and left > stageTimeLeft - 3 then
-				self:StopAbilityBar(key)
+				timers:Stop(key)
 			end
 		end
 	end
@@ -172,9 +149,8 @@ do
 	end
 	function mod:BrutalGlaive(args)
 		-- Tauri: 15.0 when nothing else is cast in between, otherwise pushed back by Shear and Dark Rush
-		self:AbilityBar(args.spellId, 15)
-		-- Shear can't come sooner than right after the 2s Glaive cast. Tauri: 2.2 - 2.9
-		self:PushBack(197418, 2.2)
+		timers:CastStart(args.spellId)
+		timers:Start(args.spellId, 15)
 		self:GetUnitTarget(printTarget, 0.3, args.sourceGUID)
 	end
 	function mod:BrutalGlaiveSuccess(args)
@@ -208,32 +184,17 @@ end
 
 function mod:VengefulShear(args)
 	-- Tauri: 11.1 when nothing else is cast in between, otherwise pushed back (17.7, 21.3, 16.5, 19.0)
-	self:AbilityBar(args.spellId, 11)
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 11)
 	self:Message(args.spellId, "Important", "Warning")
-	-- Glaive can't come sooner than right after the 2.5s Shear cast. Tauri: 2.5, 2.5, 2.5
-	self:PushBack(197546, 2.5)
 end
 
 function mod:DarkRush(args)
-	-- Nothing else is cast for 11s after Dark Rush. Tauri: 11.0 - 11.3 after it
-	local glaive = math.max(self:AbilityTimeLeft(197546) or 0, 11)
-	local shear = math.max(self:AbilityTimeLeft(197418) or 0, 11)
-	-- Both can't come at once: the second one waits for the first cast to finish.
-	-- When both are due right away Glaive goes first. Tauri: Shear 2.2 - 2.9 after Glaive (6x)
-	if shear >= glaive and shear < glaive + 2.2 then
-		shear = glaive + 2.2
-	elseif glaive > shear and glaive < shear + 2.5 then
-		glaive = shear + 2.5 -- Tauri: 2.5
-	end
-	if glaive ~= self:AbilityTimeLeft(197546) then
-		self:AbilityBar(197546, glaive)
-	end
-	if shear ~= self:AbilityTimeLeft(197418) then
-		self:AbilityBar(197418, shear)
-	end
+	-- Glaive and Shear wait for the end of the 11s window: Glaive first, Shear 2.2 after it
+	timers:CastStart(args.spellId)
 	-- Only one Dark Rush before the first leap. Later Tauri: 30.1, 30.1, 30.0, 30.1, 30.1
 	if not firstStage then
-		self:AbilityBar(args.spellId, 30)
+		timers:Start(args.spellId, 30)
 	end
 end
 
@@ -267,16 +228,16 @@ do
 			self:Message("stages", "Neutral", "Long", -12277, 210055)
 			-- Energy 0 -> 100 at 1/s + ~5s. Tauri: 105.1; corrected by the "Guards!" yell
 			self:CDBar("stages", 105, -12281, 131347)
-			self:AbilityBar(197546, 7.1) -- Brutal Glaive -- Tauri: 7.1, 7.1, 7.1, 7.1
-			self:AbilityBar(197418, 14.1) -- Vengeful Shear -- Tauri: 14.1, 14.1, 14.1
-			self:AbilityBar(197478, 21.8) -- Dark Rush -- Tauri: 21.9, 21.9, 22.2
+			timers:Start(197546, 7.1) -- Brutal Glaive -- Tauri: 7.1, 7.1, 7.1, 7.1
+			timers:Start(197418, 14.1) -- Vengeful Shear -- Tauri: 14.1, 14.1, 14.1
+			timers:Start(197478, 21.8) -- Dark Rush -- Tauri: 21.9, 21.9, 22.2
 		elseif spellId == 197622 and t-preva > 1 then -- Phase 2 Jump
 			preva = t
 			firstStage = false
 			onLedge = true
 			EyeBeamCount = 0
 			for _, key in next, groundAbilities do
-				self:StopAbilityBar(key)
+				timers:Stop(key)
 			end
 			self:Bar(197674, 1.6, CL.count:format(self:SpellName(197674), 1)) -- Tauri: 1.9, 1.7, 1.8
 			self:Message("stages", "Neutral", "Long", -12281, 131347)
