@@ -2,9 +2,9 @@
 -- Module Declaration
 --
 
---TO do List
---Brutal Haymaker should be tested tank POV
---Fel vomit cd reduces on every cast 0.64~ multiplier still could be tested a few more tries
+-- Brutal Haymaker: cast at 100 energy; UNIT_POWER warnings verified on Tauri (casts at 102.4 / 95.5, 158.7)
+-- Fel Vomit (cast by Fel Bats) CD shrinks over the fight in some pulls (see felVomitTimers), in others it stays at ~24.6
+-- Fel Bats are not the boss, so Stomp/Haymaker/Gaze casts do not delay Fel Vomit (seen during a Stomp cast with no delay)
 local mod, CL = BigWigs:NewBoss("Smashspite", 1501, 1664)
 if not mod then return end
 mod:RegisterEnableMob(98949)
@@ -14,7 +14,14 @@ mod.engageId = 1834
 -- Locals
 --
 
-local felVomitCD = 35
+local felVomitCount = 1
+-- Tauri intervals: 14.6, 12.2, 11.7, 9.7, 9.2, 8.2, 7.8, 7.0, 8.8, 9.2, 8.3
+-- and 13.6, 11.8, 10.4, 10.2, 9.5, 8.9, 8.3, 10.2, 8.9, 8.3, 8.2, 7.7, 7.2, 6.9, 6.8, 8.6
+local felVomitTimers = {13.5, 11.5, 10.4, 9.7, 9.1, 8.2, 7.8}
+-- Other pulls (solo run, 12.2026): first at 24.8, then a constant 24.6, 24.9, 24.5, 24.7, 24.7, 24.7, 24.8, 24.6, 24.8, 24.8, 21.1
+-- Shrinking pulls: first at 20.0 / 20.7 and no interval over 14.6, so a gap over 22.5 means the constant pattern
+local felVomitSlow = false
+local prevFelVomit = 0
 local mobCollector = {}
 --------------------------------------------------------------------------------
 -- Initialization
@@ -33,7 +40,7 @@ function mod:GetOptions()
 end
 
 function mod:OnBossEnable()
-	self:Log("SPELL_CAST_SUCCESS", "FelVomit", 198446)
+	self:Log("SPELL_AURA_APPLIED", "FelVomit", 198446) -- SPELL_CAST_SUCCESS has no destName
 	self:Log("SPELL_CAST_START", "EarthshakingStomp", 198073)
 	self:Log("SPELL_CAST_SUCCESS", "HatefulGaze", 198079)
 	self:Log("SPELL_AURA_REMOVED", "HatefulGazeRemoved", 198079)
@@ -46,10 +53,12 @@ end
 
 function mod:OnEngage()
 	self:UnregisterEvent("CHAT_MSG_MONSTER_YELL", "Warmup")
-	felVomitCD = 35
-	self:CDBar(198079, 5.8) -- Hateful Gaze
-	self:CDBar(198073, 12) -- Earthshaking Stomp
-	self:CDBar(198446, 31) -- Fel Vomit
+	felVomitCount = 1
+	felVomitSlow = false
+	prevFelVomit = GetTime()
+	self:CDBar(198079, 5) -- Hateful Gaze, Tauri: 5.1, 5.1
+	self:CDBar(198073, 12) -- Earthshaking Stomp, Tauri: 13.0, 13.1
+	self:CDBar(198446, 20) -- Fel Vomit, Tauri: 20.0, 20.7
 end
 
 --------------------------------------------------------------------------------
@@ -93,14 +102,14 @@ end
 
 function mod:EarthshakingStomp(args)
 	self:Message(args.spellId, "Urgent", "Info")
-	self:Bar(args.spellId, 24.3)
+	self:Bar(args.spellId, 17) -- Tauri: 17.0-17.9
 end
 
 function mod:HatefulGaze(args)
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)
 	end
-	self:Bar(args.spellId, 25.4)
+	self:Bar(args.spellId, 25.4) -- Tauri: 25.5-26.5
 	self:TargetMessage(args.spellId, args.destName, "Attention", "Warning", nil, nil, true)
 end
 
@@ -117,7 +126,18 @@ function mod:HatefulGazeRemoved(args)
 	self:CancelSayCountdown(args.spellId)
 end
 
-function mod:FelVomit(args)	
+function mod:FelVomit(args)
+	local t = GetTime()
+	if t - prevFelVomit > 22.5 then
+		felVomitSlow = true
+	end
+	prevFelVomit = t
+	if felVomitSlow then
+		self:CDBar(args.spellId, 24) -- Tauri: 24.5-24.9 (once 21.1)
+	else
+		self:CDBar(args.spellId, felVomitTimers[felVomitCount] or 6.7) -- Tauri: later casts 6.8-10.2
+	end
+	felVomitCount = felVomitCount + 1
 	self:TargetMessage(args.spellId, args.destName, "Important", "none", nil, nil, true)
 	if self:Me(args.destGUID) then
 		self:PlaySound(args.spellId, "alarm", nil, args.destName)
