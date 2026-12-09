@@ -22,6 +22,10 @@
 -- `cast` is the time from the cast start until the next ability can start
 -- (cast time plus any gap seen in the logs). `unblocked = true` marks an ability
 -- that other casts don't delay (it still delays the others).
+-- `delays = {[key] = seconds}` gives a longer wait than `cast` before that one
+-- ability can start (e.g. Harbaron casts no Cosmic Scythe for 8.5s after Fragment).
+-- `uncertain = true` marks an ability whose cooldown varies a lot: its expected
+-- cast doesn't push other bars back, only its real cast start does.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -38,10 +42,10 @@ queue.__index = queue
 -- @param mod the boss module that owns the bars
 -- @param spells list of {key, cast = seconds}, in tie-break order
 function ns.NewCastQueue(mod, spells)
-	local self = setmetatable({mod = mod, spells = {}, due = {}, shown = {}, text = {}, busyUntil = 0}, queue)
+	local self = setmetatable({mod = mod, spells = {}, due = {}, shown = {}, text = {}, busyUntil = 0, busyFor = {}}, queue)
 	for i = 1, #spells do
 		local s = spells[i]
-		self.spells[s[1]] = {cast = s.cast or 0, priority = i, unblocked = s.unblocked}
+		self.spells[s[1]] = {cast = s.cast or 0, priority = i, unblocked = s.unblocked, delays = s.delays, uncertain = s.uncertain}
 	end
 	return self
 end
@@ -51,6 +55,7 @@ function queue:Reset()
 	wipe(self.due)
 	wipe(self.shown)
 	wipe(self.text)
+	wipe(self.busyFor)
 	self.busyUntil = 0
 end
 
@@ -90,7 +95,13 @@ end
 -- Call this before starting the ability's next bar.
 function queue:CastStart(key)
 	forget(self, key)
-	self.busyUntil = max(self.busyUntil, GetTime() + self.spells[key].cast)
+	local now, spell = GetTime(), self.spells[key]
+	self.busyUntil = max(self.busyUntil, now + spell.cast)
+	if spell.delays then
+		for other, delay in next, spell.delays do
+			self.busyFor[other] = max(self.busyFor[other] or 0, now + delay)
+		end
+	end
 	self:Resolve()
 end
 
@@ -105,7 +116,7 @@ function queue:Pause()
 	return left
 end
 
-local pending = {}
+local pending, freeFor = {}, {}
 --- Work out when each pending ability will really be cast and move the bars that changed.
 -- The caster casts whatever is ready first (on a tie, the one listed first); everything
 -- else that comes off cooldown before that cast is over waits for it.
@@ -117,10 +128,14 @@ function queue:Resolve()
 	-- that cast was pushed back itself (then the order is certain)
 	local blockerDue
 	wipe(pending)
+	wipe(freeFor) -- earliest time an ability with a `delays` entry can start
+	for key, untilTime in next, self.busyFor do
+		freeFor[key] = untilTime
+	end
 	for key, due in next, self.due do
 		-- a late cast with nothing blocking it can come any moment: leave its bar alone
 		-- and don't predict anything after it (bars would only end later)
-		if busy or due > now then
+		if busy or (self.busyFor[key] or 0) > now or due > now then
 			pending[#pending + 1] = key
 		end
 	end
@@ -128,7 +143,7 @@ function queue:Resolve()
 		local best, bestStart, bestRound, bestPriority
 		for i = 1, #pending do
 			local key = pending[i]
-			local start = self.spells[key].unblocked and self.due[key] or max(self.due[key], free)
+			local start = self.spells[key].unblocked and self.due[key] or max(self.due[key], free, freeFor[key] or 0)
 			local round = floor(start * 10 + 0.5) -- within 0.1s counts as a tie
 			local priority = self.spells[key].priority
 			if not best or round < bestRound or (round == bestRound and priority < bestPriority) then
@@ -146,7 +161,15 @@ function queue:Resolve()
 			self.shown[key] = bestStart
 			self.mod:CDBar(key, bestStart - now, self.text[key])
 		end
-		free = max(free, bestStart + self.spells[key].cast)
-		blockerDue = bestStart <= due and due or nil
+		local spell = self.spells[key]
+		if not spell.uncertain then -- an uncertain cast may come later: don't push the others for it
+			free = max(free, bestStart + spell.cast)
+			blockerDue = bestStart <= due and due or nil
+			if spell.delays then
+				for other, delay in next, spell.delays do
+					freeFor[other] = max(freeFor[other] or 0, bestStart + delay)
+				end
+			end
+		end
 	end
 end

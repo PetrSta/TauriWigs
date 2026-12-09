@@ -164,7 +164,12 @@ function mod:DreadlordsGuise(args)
 		-- Tauri, cast start to buff removed: 25.0, 25.3, 25.2, 25.0, 24.9 (19 on retail)
 		self:CastBar(199193, 24.9)
 		self:Bar(199193, 84) -- Tauri: 84.1
-		-- Next bars start when the Guile buff fades (DreadlordsGuiseRemoved), not while he is still hidden
+		-- The abilities keep their bars through Guile, pushed back to after it: they come at fixed
+		-- times after the Guile buff fades (corrected then in DreadlordsGuiseRemoved).
+		-- Tauri, from Guile cast start: Volley 25.1, 25.4, 25.3, 25.1, 25.0; Cloud 28.2, 28.1; Swarm 35.9, 35.7
+		self:Bar(202019, 25) -- Shadow Bolt Volley
+		self:CDBar(199143, 28) -- Cloud of Hypnosis
+		self:CDBar(201733, 35.5) -- Stinging Swarm
 	else
 		self:Bar(args.spellId, 27) -- longer than 23 on Norm/hc
 	end
@@ -172,7 +177,8 @@ end
 
 function mod:DreadlordsGuiseRemoved(args)
 	if self:MobId(args.destGUID) ~= 98970 or not self:Mythic() then return end
-	-- Tauri, from Guile buff removed: Volley 0.1 (no bar, cast warning only); Cloud 3.1, 3.1, 3.1, 3.1; Swarm 10.7, 10.8, 10.7, 10.7
+	-- Bars started at Guile cast start, corrected here for how long Guile really lasted (24.9-25.3)
+	-- Tauri, from Guile buff removed: Volley 0.1 (left as is); Cloud 3.1, 3.1, 3.1, 3.1; Swarm 10.7, 10.8, 10.7, 10.7
 	self:CDBar(199143, 3) -- Cloud of Hypnosis
 	self:CDBar(201733, 10.6) -- Stinging Swarm
 end
