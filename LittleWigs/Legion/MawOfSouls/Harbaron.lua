@@ -3,28 +3,49 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Harbaron", 1492, 1512)
 if not mod then return end
 mod:RegisterEnableMob(96754)
 mod.engageId = 1823
 
-local CosmicScytheCounter = 1
-local SummonShackledServitorCounter = 1
-local NetherRipCounter = 1
-local FragmentCounter = 1
+--------------------------------------------------------------------------------
+-- Locals
+--
 
-local timersMythic = {
-	--[[ Cosmic Scythe ]]--
-	[194216] = {3.28, 8.63, 15.84, 12.09, 8.52, 8.52, 15.86, 9.62, 8.54, 18.27, 8.53, 10.86, 8.51, 11.06, 8.31, 8.54, 8.52, 17.14, 9.58, 8.51, 18.27},
-	--[[ Nether Rip ]]
-	[194668] = {14.27, 15.92, 15.69, 19.38, 15.74, 16.08, 15.70, 18.06, 15.76, 15.69, 20.94, 15.72, 16.08, 15.76, 17.93, 15.71, 15.73, 20.90},
-	--[[ Fragment ]]
-	[194325] = {19.15, 40.00, 41.25, 38.95, 37.72, 41.25},
-	--[[ Summon Shackled Servitor ]]
-	[194231] = {6.96, 27.90, 32.89, 27.90, 27.88, 27.92, 34.18, 27.88, 27.91, 27.97, 34.17, 27.88, 27.87, 27.92},
+-- Tauri: Harbaron can't start an ability while casting another one, the ability is
+-- then cast right after the blocking cast ends, see LittleWigs/CastQueue.lua
+-- Tauri: on a tie Nether Rip goes before Summon Shackled Servitor and Cosmic Scythe
+local timers = ns.NewCastQueue(mod, {
+	-- Fragment, Tauri: 3.1 cast + 3s channel, next cast 6.1-6.2 after its start,
+	-- but Cosmic Scythe only 8.3-8.7 after it
+	{194325, cast = 6.1, delays = {[194216] = 8.3}},
+	{194668, cast = 1.3}, -- Nether Rip, Tauri: next cast 1.3-2.5 after its start
+	-- Summon Shackled Servitor, Tauri: next cast 1.4-2.5 after its start, but Cosmic Scythe
+	-- only 5.0 after it
+	{194231, cast = 1.5, delays = {[194216] = 4.9}},
+	{194216, cast = 2.4}, -- Cosmic Scythe, Tauri: next cast 2.4-2.5 after its start
+})
+
+-- Cooldowns that are not one fixed interval, by cast count (the cooldown started by
+-- the nth cast); past the end of a table the last `loop` entries repeat.
+-- Older Tauri logs, except where the 05.12 log differs (05.12 wins).
+local cooldowns = {
+	[194325] = {40, 41.2, 38.9, 37.7, 41.2, loop = 3}, -- Fragment
+	[194231] = {38, 27.9, loop = 1}, -- Summon Shackled Servitor, older logs: 27.9 after the 1st too
 }
+local castCount = {}
 
-local timers = timersMythic
+local function cooldown(key)
+	local count = (castCount[key] or 0) + 1
+	castCount[key] = count
+	local list = cooldowns[key]
+	while count > #list do
+		count = count - list.loop
+	end
+	return list[count]
+end
+
 --------------------------------------------------------------------------------
 -- Initialization
 --
@@ -39,31 +60,23 @@ function mod:GetOptions()
 end
 
 function mod:OnBossEnable()
-	self:Log("SPELL_CAST_START", "SummonShackledServitor", 194231)
-	self:Log("SPELL_CAST_START", "NetherRip", 194668)
+	-- Tauri: Cosmic Scythe, Summon Shackled Servitor and Nether Rip have no SPELL_CAST_START
+	self:RegisterUnitEvent("UNIT_SPELLCAST_START", nil, "boss1")
 	self:Log("SPELL_CAST_START", "Fragment", 194325)
-	self:Log("SPELL_CAST_START", "CosmicScythe", 194216)
+	self:Log("SPELL_AURA_REMOVED", "FragmentRemoved", 194327)
 
 	self:Log("SPELL_PERIODIC_DAMAGE", "NetherRipDamage", 194235)
 	self:Log("SPELL_PERIODIC_MISSED", "NetherRipDamage", 194235)
-	self:RegisterUnitEvent("UNIT_SPELLCAST_STOP", nil, "boss1")
 end
 
 function mod:OnEngage()
-	timers = timersMythic
-	CosmicScytheCounter = 1
-	SummonShackledServitorCounter = 1
-	NetherRipCounter = 1
-	FragmentCounter = 1
-	self:Bar(194216, 3.6) -- Cosmic Scythe
-	self:CDBar(194231, 8) -- Summon Shackled Servitor
-	self:CDBar(194325, 18) -- Fragment
+	timers:Reset()
+	wipe(castCount)
+	timers:Start(194216, 5.6) -- Cosmic Scythe, Tauri: 5.7
+	timers:Start(194231, 8) -- Summon Shackled Servitor, Tauri: 8.1
+	timers:Start(194325, 21) -- Fragment, Tauri: 21.1
 	if not self:Normal() then
-		self:CDBar(194668, 12.5) -- Nether Rip
-		self:Bar(194216, timers[194216][CosmicScytheCounter]) -- Cosmic Scythe
-		self:Bar(194231, timers[194231][SummonShackledServitorCounter])
-		self:Bar(194668, timers[194668][NetherRipCounter])
-		self:Bar(194325, timers[194325][FragmentCounter])
+		timers:Start(194668, 14.3) -- Nether Rip, Tauri: 16.6, after the 2nd Cosmic Scythe
 	end
 end
 
@@ -71,10 +84,25 @@ end
 -- Event Handlers
 --
 
-function mod:UNIT_SPELLCAST_STOP(_, _, _, spellId, spellName)
-	if spellName == 194325 then
-		self:SecondaryIcon(194325, nil)
-		self:CancelSayCountdown(194325)
+do
+	local prevCast
+	function mod:UNIT_SPELLCAST_START(_, _, _, _, castGUID, spellId)
+		if castGUID == prevCast then return end
+		if spellId == 194216 then -- Cosmic Scythe
+			prevCast = castGUID
+			timers:CastStart(spellId)
+			timers:Start(spellId, 8.5) -- Tauri: 8.5-8.6
+			self:Message(spellId, "Urgent", "Sonar")
+		elseif spellId == 194231 then -- Summon Shackled Servitor
+			prevCast = castGUID
+			timers:CastStart(spellId)
+			timers:Start(spellId, cooldown(spellId))
+			self:Message(spellId, "Attention", "Info", CL.incoming:format(self:SpellName(spellId)))
+		elseif spellId == 194668 then -- Nether Rip
+			prevCast = castGUID
+			timers:CastStart(spellId)
+			timers:Start(spellId, 15.7) -- Tauri: 15.7-16.1
+		end
 	end
 end
 
@@ -95,55 +123,13 @@ do
 	end
 	function mod:Fragment(args)
 		self:GetUnitTarget(printTarget, 0.4, args.sourceGUID)
-		self:CDBar(args.spellId, 40)
-		FragmentCounter = FragmentCounter + 1
-		if not self:Normal() then
-		self:Bar(args.spellId, timers[args.spellId][FragmentCounter])
-		end
-		if FragmentCounter == 6 then
-			FragmentCounter = 3
-		end
-		if CosmicScytheCounter == 6 then
-			self:CDBar(194216, 13.56) -- Cosmic Scythe
-			self:CDBar(194231, 8.46) -- Summon Shackled Servitor
-			self:CDBar(194668, 5.0) -- Nether Rip
-			CosmicScytheCounter = 7
-		end
+		timers:CastStart(args.spellId)
+		timers:Start(args.spellId, cooldown(args.spellId))
 	end
 end
 
-function mod:NetherRip(args)
-	self:CDBar(args.spellId, 15)
-	NetherRipCounter = NetherRipCounter + 1
-	if not self:Normal() then
-	self:Bar(args.spellId, timers[args.spellId][NetherRipCounter])
-	end
-	if NetherRipCounter == 18 then
-		NetherRipCounter = 11
-	end
-end
-
-function mod:SummonShackledServitor(args)
-	self:CDBar(args.spellId, 28) -- cd varies between 23-26
-	self:Message(args.spellId, "Attention", "Info", CL.incoming:format(args.spellName))
-	SummonShackledServitorCounter = SummonShackledServitorCounter + 1
-	if not self:Normal() then
-	self:Bar(args.spellId, timers[args.spellId][SummonShackledServitorCounter])
-	end
-	if SummonShackledServitorCounter == 12 then
-		SummonShackledServitorCounter = 7
-	end
-end
-
-function mod:CosmicScythe(args)
-	self:Message(args.spellId, "Urgent", "Sonar")
-	CosmicScytheCounter = CosmicScytheCounter + 1
-	if not self:Normal() then
-	self:Bar(args.spellId, timers[args.spellId][CosmicScytheCounter])
-	end
-	if CosmicScytheCounter == 20 then
-		CosmicScytheCounter = 9
-	end
+function mod:FragmentRemoved()
+	self:SecondaryIcon(194325, nil)
 end
 
 do
