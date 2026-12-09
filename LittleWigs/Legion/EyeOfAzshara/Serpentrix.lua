@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Serpentrix", 1456, 1479)
 if not mod then return end
 mod:RegisterEnableMob(91808, 97260)
@@ -13,6 +14,14 @@ mod.engageId = 1813
 --
 
 local submergeHp = 66
+
+-- Toxic Wound waits while Serpentrix casts Submerge or channels Rampage (Tauri log: due at 165.1,
+-- held by Rampage until it was interrupted at 167.9, cast at 168.0)
+local timers = ns.NewCastQueue(mod, {
+	{191855, cast = 0}, -- Toxic Wound (instant)
+	{191873, cast = 2.2}, -- Submerge: emote to cast 2.1-2.2, Rampage follows at once
+	{191848, cast = 3}, -- Rampage: 30s channel, interrupted after 3.4-13.1 (keep bars early)
+})
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -32,6 +41,8 @@ function mod:OnBossEnable()
 	self:RegisterEvent("CHAT_MSG_RAID_BOSS_EMOTE")
 	
 	self:Log("SPELL_AURA_APPLIED", "Winds", 191797)
+	self:Log("SPELL_CAST_SUCCESS", "ToxicWoundCast", 191855)
+	self:Log("SPELL_CAST_SUCCESS", "Rampage", 191848)
 	self:Log("SPELL_AURA_APPLIED", "ToxicWound", 191855)
 	self:Log("SPELL_AURA_REMOVED", "ToxicWoundOver", 191855)
 	self:Log("SPELL_CAST_START", "ArcaneBlast", 192005)
@@ -40,8 +51,9 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	self:CDBar(191855, 5) -- Toxic Wound
 	submergeHp = 66
+	timers:Reset()
+	timers:Start(191855, 14) -- Toxic Wound: 14.9
 end
 
 --------------------------------------------------------------------------------
@@ -82,13 +94,22 @@ function mod:CHAT_MSG_RAID_BOSS_EMOTE(_, msg)
 	if msg:find("191873", nil, true) then
 		self:Message(191873, "Attention", "Long", CL.percent:format(submergeHp, self:SpellName(191873)))
 		submergeHp = submergeHp - 33
+		timers:CastStart(191873)
 	end
+end
+
+function mod:Rampage(args)
+	timers:CastStart(args.spellId)
+end
+
+function mod:ToxicWoundCast(args)
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 25) -- 25.0-25.1, 27.9 when held by Rampage
 end
 
 function mod:ToxicWound(args)
 	local _, _, duration = self:UnitDebuff("player", args.spellId)
 	self:TargetMessage(args.spellId, args.destName, "Important", "Alarm")
-	--self:CDBar(args.spellId, 25) -- pull:27.8, 25.5, 29.2 -- pull:5.9, 25.1, 41.0
 	self:PrimaryIcon(args.spellId, args.destName)
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)

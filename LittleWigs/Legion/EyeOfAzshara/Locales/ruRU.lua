@@ -20,6 +20,12 @@ if L then
 	L.land_safe = "%s (земля безопасна)"
 end
 
+L = BigWigs:NewBossLocale("King Deepbeard", "ruRU")
+if L then
+	L.absorb = "Поглощение"
+	L.cast = "Взрыв через"
+end
+
 L = BigWigs:NewBossLocale("=> AutoMarks <=", "ruRU")
 if L then
 	L.custom_on_Allowmarks = "Разрешить маркировать выбранных мобов"

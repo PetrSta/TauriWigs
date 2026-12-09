@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("King Deepbeard", 1456, 1491)
 if not mod then return end
 mod:RegisterEnableMob(91797)
@@ -16,15 +17,25 @@ local GaseousBubblesCount = 1
 
 local bubblesOnMe = false
 
+-- Tauri: an ability that comes due while another one is being cast waits for it
+-- (Ground Slam after Quake, Gaseous Bubbles after Ground Slam, Call the Seas after
+-- Ground Slam / Gaseous Bubbles), so all timers share a cast queue.
+local timers = ns.NewCastQueue(mod, {
+	{193051, cast = 0}, -- Call the Seas (instant)
+	{193152, cast = 2.6}, -- Quake (1.5s cast, next cast 2.6-2.7s after the start)
+	{193093, cast = 1.6}, -- Ground Slam (next cast 1.6-2.8s after the start)
+	{193018, cast = 1.2}, -- Gaseous Bubbles (2s cast, Call the Seas 1.3-1.8s after the start)
+})
+
 --------------------------------------------------------------------------------
 -- Localization
 --
 
 local L = mod:GetLocale()
 if L then
-	L.absorb = "Поглощение"
+	L.absorb = "Absorb"
 	L.absorb_text = "%s (|cff%s%.0f%%|r)"
-	L.cast = "Взрыв через"
+	L.cast = "Cast"
 	L.cast_text = "%.1fs (|cff%s%.0f%%|r)"
 end
 
@@ -42,7 +53,7 @@ end
 
 function mod:OnBossEnable()
 	self:Log("SPELL_CAST_SUCCESS", "CallTheSeas", 193051)
-	self:Log("SPELL_CAST_SUCCESS", "GaseousBubbles", 193018)
+	self:Log("SPELL_CAST_START", "GaseousBubbles", 193018)
 	self:Log("SPELL_AURA_APPLIED", "GaseousBubblesApplied", 193018)
 	self:Log("SPELL_AURA_REMOVED", "GaseousBubblesRemoved", 193018)
 	self:Log("SPELL_CAST_START", "GroundSlam", 193093)
@@ -54,10 +65,11 @@ end
 function mod:OnEngage()
 	GaseousBubblesCount = 1
 	bubblesOnMe = false
-	self:Bar(193051, 20) -- Call the Seas
-	self:CDBar(193018, 11) -- Gaseous Bubbles
-	self:CDBar(193093, 7) -- Ground Slam
-	self:Bar(193152, 15) -- Quake
+	timers:Reset()
+	timers:Start(193051, 20) -- Call the Seas (Tauri: 20.2)
+	timers:Start(193018, 10) -- Gaseous Bubbles (Tauri: cast start 10.1)
+	timers:Start(193093, 5) -- Ground Slam (Tauri: 5.1)
+	timers:Start(193152, 20) -- Quake (Tauri: 20.2)
 	self:OpenProximity(193152, 5) -- Quake
 end
 
@@ -125,21 +137,25 @@ end
 
 function mod:CallTheSeas(args)
 	self:Message(args.spellId, "Attention", "Long")
-	self:Bar(args.spellId, 30) -- pull:20.5, 30.4, 30.3
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 30) -- Tauri: pull:20.2, 30.0, 32.1, 30.1, 31.7 (32s ones wait for a cast)
 end
 
 function mod:GaseousBubbles(args)
-	self:CDBar(args.spellId, 31.5) -- pull:12.8, 35.3, 32.8 / m pull:12.9, 35.3, 32.8, 32.8
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 32) -- Tauri cast start: pull:10.1, 35.4, 32.0, 33.1, 32.2 (35.4 waited for Ground Slam)
 end
 
 function mod:GroundSlam(args)
 	self:Message(args.spellId, "Urgent", "Info", CL.incoming:format(args.spellName))
-	self:CDBar(args.spellId, 18) -- pull:5.9, 18.2, 20.6, 19.4
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 18) -- Tauri: pull:5.1, 18.0, 20.8, 18.0, 17.6, 18.0, 19.1, 18.2, 18.0, 18.9
 end
 
 function mod:Quake(args)
 	self:Message(args.spellId, "Important", "Alert")
-	self:Bar(args.spellId, 22.5) -- pull:15.6, 21.9, 21.8, 21.8
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 21) -- Tauri: pull:20.2, 21.0, 22.3, 21.6, 21.0, 20.9, 21.1, 21.0 (22.3 waited for Ground Slam)
 end
 
 do
