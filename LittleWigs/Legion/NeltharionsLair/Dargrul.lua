@@ -8,19 +8,26 @@ if not mod then return end
 mod:RegisterEnableMob(91007)
 mod.engageId = 1793
 
-local MagmaWaveCount = 0
-local CrystalSpikesCount = 0
-local LandslideCount = 0
-local MoltenCrashCount = 0
-local MagmaSculptorCount = 0
+-- Tauri: Landslide and Molten Crash skip the same casts in every log (17s cycle, the 4th/5th, 9th
+-- and 11th cycles never come), so their intervals are per cast count. Magma Wave is a 6s channel
+-- (he casts nothing during it) only on the 1st and 3rd wave, the others pulse for 10s while he
+-- keeps casting. A Magma Sculptor that comes due during another cast waits for it to end.
+local landslideTimers = {17, 17, 51, 17, 17, 34, 34} -- then 17
+local moltenCrashTimers = {17, 17, 51, 17, 17, 34, 34} -- then 17, timed from the first of a double cast
+local channeledWaves = {[1] = true, [3] = true}
+local landslideCount = 1
+local moltenCrashCount = 1
+local waveCount = 1
+local prevMoltenCrash = 0
+local sculptorDue = 0
 
-local timers = {
-	[200551] = {21.80, 21.84, 33.30, 21.85, 21.78, 26.62, 21.80, 32.75, 29.07, 21.81, 26.82, 22.86, 38.68, 21.82, 21.83, 26.55, 21.81, 32.67, 26.62, 21.84, 21.83, 26.66, 21.82, 23.84, 21.82, 35.78}, -- Crystal Spikes
-	[200637] = {74.49, 71.51, 77.56, 71.51, 75.12, 71.50, 71.52, 87.89, 71.50}, -- Magma Sculptor
-	[200700] = {17.00, 18.60, 23.64, 17.03, 17.02, 19.20, 16.98, 17.00, 17.01, 30.15, 17.03, 17.02, 16.99, 17.02, 17.02, 16.98, 27.50, 17.04, 17.02, 19.20, 16.99, 17.01, 17.03, 30.05, 17.07, 16.91, 18.37, 17.95, 17.02, 17.02, 26.24, 17.02, 16.99, 17.01, 18.67}, -- Landslide
-	[200732] = {17.03, 18.57, 23.61, 17.05, 17.04, 28.72, 7.48, 16.94, 17.07, 30.13, 17.02, 17.05, 26.24, 7.77, 16.99, 16.98, 27.52, 17.04, 17.02, 28.65, 7.52, 17.01, 17.05, 30.05, 17.00, 16.97, 27.31, 9.02, 16.99, 17.06, 26.20, 17.03, 17.06, 16.97}, -- Molten Crash
-	[200404] = {66.05, 65.96, 65.98, 66.00, 65.99, 66.01, 66.84, 66.13, 67.24}, -- Magma Wave
-}
+local function delaySculptor(self, castTime)
+	local t = GetTime()
+	if sculptorDue > t - 3 and sculptorDue < t + castTime then -- due now or during the cast, not yet cast
+		sculptorDue = t + castTime
+		self:CDBar(200637, castTime, CL.big_add) -- 294.1 due, cast 297.4 right after a double Molten Crash
+	end
+end
 --------------------------------------------------------------------------------
 -- Initialization
 --
@@ -48,8 +55,7 @@ function mod:OnBossEnable()
 	self:Log("SPELL_AURA_APPLIED", "BurningHatred", 200154)
 	self:Log("SPELL_AURA_REMOVED", "BurningHatredRemoved", 200154)
 	self:Log("SPELL_CAST_START", "CrystalSpikes", 200551)
-	self:Log("SPELL_CAST_START", "MagmaWave", 200404)
-	self:Log("SPELL_CAST_START", "MagmaWavePreCast", 200418)
+	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", nil, "boss1") -- Magma Wave (200418), Magma Sculptor callout (201666)
 	self:Log("SPELL_CAST_START", "MagmaSculptor", 200637)
 	self:Log("SPELL_AURA_APPLIED", "LavaGeyserDamage", 216407)
 	self:Log("SPELL_PERIODIC_DAMAGE", "LavaGeyserDamage", 216407)
@@ -58,16 +64,16 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	self:CDBar(200551, 5.86) -- Crystal Spikes
-	self:CDBar(200637, 10.72, CL.big_add) -- Magma Sculptor
-	self:CDBar(200700, 16.36) -- Landslide
-	self:CDBar(200732, 19.58) -- Molten Crash
-	self:CDBar(200404, 68.01) -- Magma Wave
-	MagmaWaveCount = 1
-	CrystalSpikesCount = 1
-	LandslideCount = 1
-	MoltenCrashCount = 1
-	MagmaSculptorCount = 1
+	landslideCount = 1
+	moltenCrashCount = 1
+	waveCount = 1
+	prevMoltenCrash = 0
+	sculptorDue = GetTime() + 8.9
+	self:CDBar(200551, 4.4) -- Crystal Spikes
+	self:CDBar(200637, 8.9, CL.big_add) -- Magma Sculptor: 9.0
+	self:CDBar(200700, 16.36) -- Landslide: 17.0
+	self:CDBar(200732, 19.58) -- Molten Crash: 20.4 - 20.5
+	self:CDBar(200404, 61) -- Magma Wave
 end
 
 --------------------------------------------------------------------------------
@@ -82,20 +88,25 @@ end
 
 function mod:MagmaSculptor(args)
 	self:Message(args.spellId, "yellow", "Alert", CL.incoming:format(CL.big_add))
-	self:Bar(args.spellId, timers[args.spellId][MagmaSculptorCount], CL.big_add)
-	MagmaSculptorCount = MagmaSculptorCount + 1
+	-- the bar is timed from the callout (UNIT_SPELLCAST_SUCCEEDED 201666), which also fires for a dropped cast
 end
 
 function mod:MoltenCrash(args)
 	self:Message(args.spellId, "Personal", "Alert")
-	self:Bar(args.spellId, timers[args.spellId][MoltenCrashCount])
-	MoltenCrashCount = MoltenCrashCount + 1
+	delaySculptor(self, 2.1)
+	local t = GetTime()
+	if t - prevMoltenCrash > 5 then -- sometimes cast twice in a row, time the bar from the first one
+		prevMoltenCrash = t
+		self:CDBar(args.spellId, moltenCrashTimers[moltenCrashCount] or 17)
+		moltenCrashCount = moltenCrashCount + 1
+	end
 end
 
 function mod:Landslide(args)
 	self:Message(args.spellId, "orange", "Alarm")
-	self:Bar(args.spellId, timers[args.spellId][LandslideCount])
-	LandslideCount = LandslideCount + 1
+	delaySculptor(self, 1.4)
+	self:CDBar(args.spellId, landslideTimers[landslideCount] or 17)
+	landslideCount = landslideCount + 1
 end
 
 function mod:BurningHatred(args)
@@ -115,19 +126,22 @@ end
 
 function mod:CrystalSpikes(args)
 	self:Message(args.spellId, "yellow", "Alarm")
-	self:Bar(args.spellId, timers[args.spellId][CrystalSpikesCount])
-	CrystalSpikesCount = CrystalSpikesCount + 1
+	self:Bar(args.spellId, 21.5) -- 21.5 - 21.6
+	delaySculptor(self, 1.4)
 end
 
-function mod:MagmaWavePreCast(args)
-	self:Message(200404, "red") -- Magma Wave
-	self:PlaySound(200404, "long") -- Magma Wave
-end
-
-function mod:MagmaWave(args)
-	self:CastBar(200404, 6)
-	self:Bar(args.spellId, timers[args.spellId][MagmaWaveCount])
-	MagmaWaveCount = MagmaWaveCount + 1
+function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
+	if spellId == 200418 then -- Magma Wave
+		self:Message(200404, "red")
+		self:PlaySound(200404, "long")
+		-- channeled for 6s on the 1st and 3rd wave, otherwise pulses (217090) for 10s while he keeps casting
+		self:CastBar(200404, channeledWaves[waveCount] and 6 or 10)
+		waveCount = waveCount + 1
+		self:CDBar(200404, 59.5) -- 60.0, 59.7, 59.6, 60.1, 59.9
+	elseif spellId == 201666 then -- Dargrul Ability Callout 05 (Magma Sculptor attempt, also when the cast is dropped)
+		sculptorDue = GetTime() + 71
+		self:CDBar(200637, 71, CL.big_add) -- 71.0, 71.1, 72.0 (dropped cast), 74.3 (held by Molten Crash), 71.1
+	end
 end
 
 do

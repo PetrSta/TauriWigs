@@ -140,18 +140,18 @@ function mod:PullDamage(args)
 		self:CDBar(194674, 8.6)
 		SeacursedSlaver = true
 	elseif (self:MobId(args.destGUID) == 99188 or self:MobId(args.sourceGUID) == 99188) and WaterloggedSoulGuard == false then
-		self:CDBar(194442, 6.1)
-		self:CDBar(194657, 14.5)
+		self:CDBar(194442, 4.9) -- Tauri: 5.0
+		self:CDBar(194657, 15.5) -- Tauri: 15.9-16.0
 		WaterloggedSoulGuard = true
 	elseif (self:MobId(args.destGUID) == 97182 or self:MobId(args.sourceGUID) == 97182) and NightWatchMariner == false then
-		self:CDBar(192019, 4)
+		self:CDBar(192019, 5.4) -- Tauri: 5.5
 		NightWatchMariner = true
 	elseif (self:MobId(args.destGUID) == 97097 or self:MobId(args.sourceGUID) == 97097) and HelarjarChampion == false then
-		self:CDBar(198405, 16)
+		self:CDBar(198405, 17.3) -- Tauri: 17.4-20.3
 		HelarjarChampion = true
 	elseif (self:MobId(args.destGUID) == 99307 or self:MobId(args.sourceGUID) == 99307) and Skjal == false then
-		self:CDBar(198324, 8.5)
-		self:CDBar(195293, 12)
+		self:CDBar(196885, 6.9) -- Give No Quarter, Tauri: 7.0
+		self:CDBar(195293, 14.8) -- Tauri: 14.9
 		Skjal = true
 	end
 end
@@ -193,18 +193,18 @@ do
 					self:CDBar(194674, 8.6)
 					SeacursedSlaver = true
 				elseif self:MobId(guid) == 99188 and WaterloggedSoulGuard == false then
-					self:CDBar(194442, 6.1)
-					self:CDBar(194657, 14.5)
+					self:CDBar(194442, 4.9) -- Tauri: 5.0
+					self:CDBar(194657, 15.5) -- Tauri: 15.9-16.0
 					WaterloggedSoulGuard = true
 				elseif self:MobId(guid) == 97182 and NightWatchMariner == false then
-					self:CDBar(192019, 4)
+					self:CDBar(192019, 5.4) -- Tauri: 5.5
 					NightWatchMariner = true
 				elseif self:MobId(guid) == 97097 and HelarjarChampion == false then
-					self:CDBar(198405, 16)
+					self:CDBar(198405, 17.3) -- Tauri: 17.4-20.3
 					HelarjarChampion = true
 				elseif self:MobId(guid) == 99307 and Skjal == false then
-					self:CDBar(198324, 8.5)
-					self:CDBar(195293, 12)
+					self:CDBar(196885, 6.9) -- Give No Quarter, Tauri: 7.0
+					self:CDBar(195293, 14.8) -- Tauri: 14.9
 					Skjal = true
 				end
 			end
@@ -389,9 +389,9 @@ do
 	local prev = 0
 	function mod:DefiantStrike(args)
 		local t = GetTime()
-		if t-prev > 22 then
+		if t-prev > 15 then -- Tauri: other mobs of the pack cast it up to 5s later
 			prev = t
-			self:Bar(195031, 24)
+			self:CDBar(195031, 21) -- Tauri: 21.1-23.1
 		end
 		self:Message(args.spellId, "Urgent", "Sonar")
 	end
@@ -403,7 +403,7 @@ do
 		local t = GetTime()
 		if t-prev > 14 then
 			prev = t
-			self:Bar(194442, 17.5)
+			self:Bar(194442, 19.9) -- Tauri: 20.0
 		end
 		self:Message(194442, "Urgent", "Sonar")
 	end
@@ -421,8 +421,7 @@ function mod:LanternOfDarkness(args)
 end
 
 function mod:DebilitatingShout(args)
-	self:CDBar(args.spellId, 12.5)
-	self:CDBar(196885, 4)
+	self:CDBar(args.spellId, 14.9) -- Tauri: 15.0
 	self:Message(args.spellId, "Urgent", "Long")
 end
 
@@ -439,11 +438,7 @@ do
 
 	function mod:GiveNoQuarter(args)
 		self:GetUnitTarget(printTarget, 0.1, args.sourceGUID)
-		if self:BarTimeLeft(195293) > 0 then
-			self:CDBar(args.spellId, self:BarTimeLeft(195293)+4)
-		else
-			self:CDBar(args.spellId, 9.7)
-		end
+		self:CDBar(args.spellId, 9) -- Tauri: 9.0-9.1, Debilitating Shout doesn't delay it
 	end
 end
 
