@@ -139,7 +139,17 @@ end
 
 function mod:RazorShards(args)
 	self:Message(args.spellId, "Urgent", "Warning", CL.incoming:format(args.spellName))
-	self:CDBar(args.spellId, 29) -- pull:25.6, 29.1, 29.9
+	self:CDBar(args.spellId, 29) -- pull:26.0, 29.1, 29.0, 29.1, 32.3 (held by Shatter), 29.1
+	-- Shatter coming due during the 3.8s cast is held until the cast ends (log: 0.0-0.7s after)
+	local shatterText = CL.count:format(self:SpellName(188114), ShatterCount)
+	local shatterLeft = self:BarTimeLeft(shatterText)
+	if shatterLeft == 0 then
+		shatterText = self:SpellName(188114) -- first bar from OnEngage has no count
+		shatterLeft = self:BarTimeLeft(shatterText)
+	end
+	if shatterLeft > 0 and shatterLeft < 3.8 then
+		self:CDBar(188114, 3.8, shatterText)
+	end
 end
 
 function mod:Brittle(args)
@@ -155,6 +165,11 @@ function mod:Shatter(args)
 	ShatterCount = ShatterCount + 1
 	self:CDBar(args.spellId, 24, CL.count:format(args.spellName, ShatterCount))
 	self:CastBar(188114, 4.3)
+	-- Razor Shards coming due during the 4.3s cast is held until the cast ends (log: starts right as Shatter finishes)
+	local shardsLeft = self:BarTimeLeft(188169)
+	if shardsLeft > 0 and shardsLeft < 4.3 then
+		self:CDBar(188169, 4.3)
+	end
 	if BrittleTimeLeft > 0.9 and BrittleTimeLeft < 3.3 then
 		self:Message(187793, "Urgent", "Punch", CL.custom_sec:format(CL.spawned:format(self:SpellName(215929)), BrittleTimeLeft))
 	elseif BrittleTimeLeft > 3.2 and BrittleTimeLeft < 4.4 then

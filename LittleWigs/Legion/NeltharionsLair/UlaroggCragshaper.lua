@@ -13,9 +13,15 @@ mod.engageId = 1791
 --
 
 -- Tauri: Strike of the Mountain is a 15s cycle and Sunder an 8s cycle. Both timers
--- pause during Stance of the Mountain and resume when the totems die. Sunder skips
--- a cycle if it comes due right after a Strike or Bellow starts, and Strike skips
--- a cycle if it comes due during Bellow of the Deeps.
+-- pause during Stance of the Mountain and resume when the totems die. When one comes
+-- due while Ularogg is casting something else (Strike, Sunder or either Bellow of the
+-- Deeps cast) it waits for that cast to end and then a full cycle; when it comes due
+-- within ~2s after that cast ends it skips a cycle. Sunder also skips a cycle if it
+-- would come due within ~2s of the totems dying.
+local cycle = {
+	[198428] = 15, -- Strike of the Mountain
+	[198496] = 8, -- Sunder
+}
 local totemsAlive = 0
 local StanceCount = 0
 local strikeLeft = 0
@@ -57,6 +63,7 @@ function mod:OnBossEnable()
 	self:Log("SPELL_CAST_START", "Sunder", 198496)
 	self:Log("SPELL_CAST_START", "StrikeOfTheMountain", 198428)
 	self:Log("SPELL_CAST_START", "BellowOfTheDeeps", 193375)
+	self:Log("SPELL_CAST_START", "BellowOfTheDeepsSecond", 193376)
 	self:Death("IntermissionTotemsDeath", 100818)
 end
 
@@ -73,10 +80,21 @@ end
 -- Event Handlers
 --
 
-local function delaySunder(self, window)
-	local left = self:BarTimeLeft(198496)
-	if left > 0 and left < window then -- would come due while the boss is busy, skipped
-		self:CDBar(198496, left + 8)
+-- Called when Ularogg starts a cast lasting castTime. A pending timer that comes due
+-- during the cast waits for its end plus a full cycle, one that comes due before
+-- window (cast end + ~2s) skips a cycle.
+local function delayTimers(self, castTime, window, ...)
+	for i = 1, select("#", ...) do
+		local spellId = select(i, ...)
+		local left = self:BarTimeLeft(spellId)
+		if left > 0 and left < window then
+			local nextIn = left < castTime and castTime + cycle[spellId] or left + cycle[spellId]
+			if spellId == 198428 then
+				self:Bar(spellId, nextIn) -- Strike of the Mountain
+			else
+				self:CDBar(spellId, nextIn) -- Sunder
+			end
+		end
 	end
 end
 
@@ -98,22 +116,23 @@ end
 
 function mod:Sunder(args)
 	self:Message(args.spellId, "Attention", "Alert", CL.casting:format(args.spellName))
-	self:CDBar(args.spellId, 8) -- 8.0 - 8.1, 16 when a cycle is skipped
+	self:CDBar(args.spellId, 8) -- 8.0 - 8.1
+	delayTimers(self, 0.4, 2.2, 198428) -- Strike skipped when due 0.7 - 1.8s after Sunder starts, cast at 2.5s
 end
 
 function mod:StrikeOfTheMountain(args)
 	self:Message(args.spellId, "Important", "Alarm")
 	self:Bar(args.spellId, 15) -- 15.0 - 15.1
-	delaySunder(self, 3)
+	delayTimers(self, 1.2, 3.2, 198496) -- Sunder skipped when due 2.1 - 3.1s after Strike starts, cast at 3.3s
 end
 
-function mod:BellowOfTheDeeps(args)
+function mod:BellowOfTheDeeps(args) -- first cast, 1.5s, the second one starts ~3s later
 	self:Message("bellow", "Urgent", "Info", CL.incoming:format(L.totems), args.spellId)
-	delaySunder(self, 4)
-	local left = self:BarTimeLeft(198428)
-	if left > 0 and left < 4 then -- Strike skipped during Bellow
-		self:Bar(198428, left + 15)
-	end
+	delayTimers(self, 1.5, 3.5, 198428, 198496)
+end
+
+function mod:BellowOfTheDeepsSecond() -- second cast, 0.7s
+	delayTimers(self, 0.7, 2.7, 198428, 198496)
 end
 
 -- Tauri: the idols of one Stance have consecutive spawn counters (last GUID field)
@@ -137,8 +156,8 @@ function mod:IntermissionTotemsDeath()
 		if strikeLeft > 0 then
 			self:Bar(198428, strikeLeft) -- Strike of the Mountain
 		end
-		if sunderLeft > 0 then
-			self:CDBar(198496, sunderLeft) -- Sunder
+		if sunderLeft > 0 then -- Sunder skipped when due 0.8 - 2.0s after the totems die
+			self:CDBar(198496, sunderLeft < 2.5 and sunderLeft + 8 or sunderLeft)
 		end
 	end
 end
