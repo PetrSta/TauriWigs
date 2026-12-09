@@ -1,6 +1,6 @@
 --------------------------------------------------------------------------------
 -- To Do
--- Enveloping Winds timers are not 100% accurate
+-- Enveloping Winds timers are not 100% accurate (delayed by Blade Surge / Slicing Maelstrom)
 
 --------------------------------------------------------------------------------
 -- Module Declaration
@@ -27,7 +27,6 @@ end
 
 local bladeSurgeCount = 0
 local slicingMaelstromCount = 0
-local EnvelopingWindsCount = 0
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -55,10 +54,9 @@ end
 function mod:OnEngage()
 	bladeSurgeCount = 1
 	slicingMaelstromCount = 1
-	EnvelopingWindsCount = 1
 	self:CDBar(209628, 11) -- Piercing Gale
-	self:CDBar(224333, 9.94) -- Enveloping Winds
-	self:CDBar(209602, 5.96, CL.count:format(self:SpellName(209602), bladeSurgeCount)) -- Blade Surge
+	self:CDBar(224333, 8.1) -- Enveloping Winds
+	self:CDBar(209602, 5.1, CL.count:format(self:SpellName(209602), bladeSurgeCount)) -- Blade Surge
 	self:CDBar(209676, 22.8, CL.count:format(self:SpellName(209676), slicingMaelstromCount)) -- Slicing Maelstrom
 end
 
@@ -69,10 +67,10 @@ end
 function mod:Warmup(event, msg)
 	if msg == L.warmup_trigger then
 		self:UnregisterEvent(event)
-		self:Bar("warmup", 11.2, CL.active, "inv_helm_mask_fittedalpha_b_01_nightborne_01")
+		self:Bar("warmup", 11.1, CL.active, "inv_helm_mask_fittedalpha_b_01_nightborne_01")
 	end
 	if msg == L.warmup_trigger2 then
-		self:Bar("warmup", 31.8, CL.active, "inv_helm_mask_fittedalpha_b_01_nightborne_01")
+		self:Bar("warmup", 33.2, CL.active, "inv_helm_mask_fittedalpha_b_01_nightborne_01")
 	end
 end
 
@@ -82,19 +80,15 @@ function mod:BladeSurge(args)
 	self:StopBar(text)
 	bladeSurgeCount = bladeSurgeCount + 1
 	self:CDBar(args.spellId, 12.04, CL.count:format(args.spellName, bladeSurgeCount))
+	if self:BarTimeLeft(224333) < 2.15 then -- Enveloping Winds is delayed by Blade Surge
+		self:CDBar(224333, 2.15)
+	end
 end
 
-function mod:UNIT_SPELLCAST_SUCCEEDED(unit, spellName, _, _, _, spellId)
-	if spellId == 224327 then -- Enveloping Winds
-		self:Message(224333, "Attention", "Info", spellName)
-		if EnvelopingWindsCount == 1 then
-			self:CDBar(224333, 19.99) -- actual spellid has no icon/tooltip
-		elseif EnvelopingWindsCount == 2 then
-			self:CDBar(224333, 22.07)
-		elseif slicingMaelstromCount > 2 then
-			self:CDBar(224333, 24.05)
-		end
-		EnvelopingWindsCount = EnvelopingWindsCount + 1
+function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
+	if spellId == 224328 then -- Enveloping Winds (Tauri: boss1 casts 224328, 224329 follows ~5s later)
+		self:Message(224333, "Attention", "Info", self:SpellName(224333))
+		self:CDBar(224333, 9.4) -- actual spellid has no icon/tooltip, use 224333 for the bar
 	end
 end
 
@@ -117,6 +111,9 @@ function mod:SlicingMaelstrom(args)
 	self:Bar(209628, 12.1) -- Piercing Gale
 	slicingMaelstromCount = slicingMaelstromCount + 1
 	self:CDBar(args.spellId, 24, CL.count:format(args.spellName, slicingMaelstromCount))
+	if self:BarTimeLeft(224333) < 5.3 then -- Enveloping Winds is delayed until the channel ends
+		self:CDBar(224333, 5.3)
+	end
 end
 
 function mod:EnvelopingWinds(args)
