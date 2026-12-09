@@ -10,6 +10,15 @@ mod.engageId = 1809
 mod.respawnTime = 15
 
 --------------------------------------------------------------------------------
+-- Locals
+--
+
+local spearCount = 0
+-- Tauri: the whole fight is a fixed 56s script. Spear of Light (boss1 UNIT_SPELLCAST_SUCCEEDED 198396)
+-- comes 8s after pull, then repeats with gaps of 7.9, 19.9, 28.0 (log 09.12.: pull:8.1, 7.9, 19.9, 28.0, ...)
+local spearTimers = {7.8, 19.8, 27.9}
+
+--------------------------------------------------------------------------------
 -- Localization
 --
 local PurpleMarker = mod:AddMarkerOption(true, "player", 3, 197963, 3)
@@ -49,6 +58,7 @@ function mod:GetOptions()
 		197961, -- Runic Brand
 		198263, -- Radiant Tempest
 		200988, -- Spear of Light
+		201215, -- Summon Stormforged Obliterator
 		198077, -- Shatter Spears
 		{198088, "ICON", "SAY"}, -- Glowing Fragment
 		PurpleMarker,
@@ -84,6 +94,9 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
+	spearCount = 0
+	self:CDBar(200988, 8) -- Spear of Light
+	self:CDBar(201215, 17.8, CL.adds) -- Summon Stormforged Obliterator
 	self:Bar(198263, 24) -- Radiant Tempest
 	self:Bar(198077, 40) -- Shatter Spears
 	self:Bar(197961, 44) -- Runic Brand
@@ -229,6 +242,11 @@ end
 function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
 	if spellId == 198396 then -- Spear of Light
 		self:Message(200988, "Urgent", "Alert")
+		spearCount = spearCount + 1
+		self:CDBar(200988, spearTimers[(spearCount - 1) % 3 + 1]) -- pull:8.1, 7.9, 19.9, 28.0, 8.0, 19.9, ...
+	elseif spellId == 201209 then -- Summon Stormforged (starts the Summon Stormforged Obliterator cast)
+		self:Message(201215, "Attention", "Info", CL.incoming:format(CL.adds))
+		self:CDBar(201215, 55.8, CL.adds) -- pull:17.9, 55.9, 55.9, 56.0, 56.0
 	end
 end
 

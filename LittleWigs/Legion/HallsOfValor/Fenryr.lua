@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Fenryr", 1477, 1487)
 if not mod then return end
 mod:RegisterEnableMob(95674, 99868) -- Phase 1 Fenryr, Phase 2 Fenryr
@@ -12,6 +13,18 @@ local LeapCount = 1
 local RavenousLeapCount = 1
 local RavenousLeapIconCount = 0
 local fakedebuff = 0
+local scentMissedTimer = nil
+
+-- Tauri: Fenryr can't start an ability while casting another one, the ability is
+-- then cast right after the blocking cast ends, see LittleWigs/CastQueue.lua
+local timers = ns.NewCastQueue(mod, {
+	{196543, cast = 1.6, delays = {[196512] = 4.7}}, -- Unnerving Howl, Tauri: 1.6 cast, no Claw Frenzy for 4.7s after the cast start
+	{197556, cast = 3.3}, -- Ravenous Leap, Tauri: 3.15 cast + jump
+	{196512, cast = 2}, -- Claw Frenzy, Tauri: Howl/Leap come 2.0-2.1s after it
+	-- Scent of Blood, Tauri: 3.1 cast + 6s channel, then nothing for another ~9s (next ability 18.2s after the cast start).
+	-- Uncertain: one cast was skipped on Tauri (70s gap), so only its real cast pushes the other bars.
+	{196838, cast = 18.1, uncertain = true},
+})
 --------------------------------------------------------------------------------
 -- Initialization
 --
@@ -43,14 +56,19 @@ function mod:OnEngage()
 	RavenousLeapCount = 1
 	RavenousLeapIconCount = 0
 	LeapCount = 1
-	self:RegisterUnitEvent("UNIT_HEALTH_FREQUENT", nil, "boss1")
-	self:CDBar(196543, 5.5) -- Unnerving Howl
-	self:CDBar(196512, 10.7) -- Claw Frenzy
-	self:CDBar(197556, 13.4) -- Ravenous Leap
-	if PhaseCount == 2 then
-		self:CDBar(197556, 15.1) -- Ravenous Leap
-		self:CDBar(196838, 27.7) -- Scent of Blood
-		self:CDBar(196512, 12.6) -- Claw Frenzy
+	scentMissedTimer = nil
+	timers:Reset()
+	-- Tauri: phase 2 is a new encounter (ENCOUNTER_START) with a different npc (99868)
+	if self:MobId(UnitGUID("boss1")) == 99868 then
+		timers:Start(196543, 3.9) -- Unnerving Howl, Tauri: 4.0
+		timers:Start(197556, 13.9) -- Ravenous Leap, Tauri: 14.0
+		timers:Start(196838, 22.9) -- Scent of Blood, Tauri: 23.0
+		scentMissedTimer = self:ScheduleTimer("ScentOfBloodMissed", 26.4)
+		-- Claw Frenzy: first one after Scent of Blood (and the next Howl), its bar starts with Scent of Blood
+	else
+		timers:Start(197556, 6.5) -- Ravenous Leap, Tauri: 6.6
+		timers:Start(196512, 15) -- Claw Frenzy, Tauri: 15.1
+		timers:Start(196543, 22) -- Unnerving Howl, Tauri: 22.1
 	end
 end
 
@@ -69,32 +87,19 @@ function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
 	end
 end
 
-function mod:UNIT_HEALTH_FREQUENT(event, unit)
-	local hp = UnitHealth(unit) / UnitHealthMax(unit) * 100
-	if hp <= 60 then
-		PhaseCount = 2
-		self:CDBar(197556, 15.1) -- Ravenous Leap
-		self:CDBar(196838, 27.7) -- Scent of Blood
-		self:CDBar(196512, 12.6) -- Claw Frenzy
-		self:UnregisterUnitEvent(event, unit)
-	end
-end
-
 function mod:Stealth(args)
 	self:Message("stages", "Neutral", nil, CL.stage:format(2), false)
 	-- Prevent the module wiping when moving to phase 2 and ENCOUNTER_END fires.
 	self:ScheduleTimer("Reboot", 0.5) -- Delay a little
 	self:ScheduleTimer("notfakedebuff", 0.6)
-	PhaseCount = 2
-	self:StopBar(197556) -- Ravenous Leap
-	self:StopBar(196838) -- Scent of Blood
-	self:StopBar(196512) -- Claw Frenzy
+	timers:Pause() -- stop all bars, phase 2 starts its own on the next ENCOUNTER_START
 	fakedebuff = 1
 end
 
 function mod:UnnervingHowl(args)
 	self:Message(args.spellId, "Urgent", "Alert", CL.casting:format(args.spellName))
-	self:CDBar(args.spellId, 32)
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 34.9) -- Tauri: 35.0 (37 when delayed by Claw Frenzy / Scent of Blood)
 end
 
 function mod:notfakedebuff()
@@ -108,8 +113,17 @@ do
 		list[#list+1] = args.destName
 		if #list == 1 then
 			self:ScheduleTimer("TargetMessage", 0.3, args.spellId, list, "Attention", "Info", nil, nil, true)
-			self:CDBar(args.spellId, 31)
+			-- Tauri: a Claw Frenzy that comes due during the leap is not cast after it,
+			-- its cooldown restarts instead (next one 13.3s after the leap started).
+			-- Use the cooldown end, not the bar end: the bar may already be pushed to the end of the leap.
+			local clawDue = timers.due[196512]
+			local left = clawDue and clawDue - GetTime()
+			timers:CastStart(args.spellId)
+			timers:Start(args.spellId, 34.8) -- Tauri: 34.9-35.1 (35.5 when delayed by Claw Frenzy)
 			self:CastBar(args.spellId, 2.9)
+			if left and left < 3.3 then
+				timers:Start(196512, 13.2)
+			end
 		end
 		if self:Me(args.destGUID) then
 			fakedebuff = 0
@@ -118,7 +132,6 @@ do
 			self:Say(args.spellId)
 			self:SayCountdown(197556, 3, 7, 2)
 		end
-		self:CDBar(196512, 10.8)
 		if self:GetOption(RavenousLeapMarker) then
 			local icon = (RavenousLeapIconCount % 6) + 1
 			SetRaidTarget(args.destName, icon)
@@ -143,7 +156,8 @@ end
 
 function mod:ClawFrenzy(args)
 	self:Message(args.spellId, "Important")
-	self:CDBar(args.spellId, 9.7)
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 10) -- Tauri: 10.0-10.2
 	LeapCount = 1
 end
 
@@ -158,16 +172,25 @@ do
 			self:TargetMessage(196838, player, "Urgent", "Warning")
 		end
 	end
+	-- Tauri: one Scent of Blood was skipped (70s gap instead of 35s): when its bar
+	-- ran out 3.5s ago without a cast, show the next cycle instead of a stale bar
+	function mod:ScentOfBloodMissed()
+		scentMissedTimer = nil
+		timers:Start(196838, 31.5)
+		scentMissedTimer = self:ScheduleTimer("ScentOfBloodMissed", 35)
+	end
 	function mod:ScentOfBlood(args)
 		self:GetBossTarget(printTarget, 0.4, args.sourceGUID)
-		self:CDBar(args.spellId, 38)
-		self:CDBar(196543, 20)
-		self:CDBar(197556, 25)
-		self:CDBar(196512, 17.72)
+		timers:CastStart(args.spellId) -- pushes Howl/Leap/Claw Frenzy that come due in the next 18.1s
+		timers:Start(args.spellId, 34.7) -- Tauri: 34.8-35.0
+		timers:Start(196512, 18.1) -- Claw Frenzy, Tauri: 18.2 after Scent of Blood (or after the next Howl)
+		if scentMissedTimer then
+			self:CancelTimer(scentMissedTimer)
+		end
+		scentMissedTimer = self:ScheduleTimer("ScentOfBloodMissed", 38.2)
 	end
 	function mod:ScentOfBloodRemoved(args)
 		self:PrimaryIcon(args.spellId)
-		self:CDBar(196512, 8.72)
 		if self:Me(args.destGUID) then
 			self:CancelSayCountdown(196838)
 		end

@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Halls of Valor Trash", 1477)
 if not mod then return end
 mod.displayName = CL.trash
@@ -28,6 +29,25 @@ mod:RegisterEnableMob(
 
 local mobcount = 0
 
+local mobCollector = {} -- [GUID] = true once the mob got its pull bars (or cast already)
+local mobBars = {} -- [GUID .. key] = text of the bar timing that mob's next cast
+
+-- Tauri: first cast after the first damage event involving the mob (= pull detection)
+local pullTimers = {
+	[97068] = {{198888, 5.3}}, -- Storm Drake: Lightning Breath (5.4)
+	[99891] = {{198888, 5.3}}, -- Storm Drake (no log, same as 97068)
+	[96640] = {{199210, 13.9}}, -- Valarjar Marksman: Penetrating Shot (14.0, 14.3, 14.3)
+	[95842] = {{215430, 4.7}}, -- Valarjar Thundercaller: Thunderstrike (5.5, 4.8, 4.8, 5.0, 5.1)
+	[95834] = {{198934, 5.8}, {215433, 7.4}}, -- Valarjar Mystic: Rune of Healing (5.9, 5.8), Holy Radiance right after it (7.5, 7.5)
+	[101637] = {{191508, 5.8}}, -- Valarjar Aspirant: Blast of Light (5.9), it leaps (Valkyra's Advance) 1.9s before
+}
+
+-- Olmyr can't cast Searing Light during Sanctify (next one 7.8-7.9s after Sanctify starts)
+local olmyrTimers = ns.NewCastQueue(mod, {
+	{192158, cast = 7.7}, -- Sanctify
+	{192288, cast = 3.1}, -- Searing Light
+})
+
 local mark = {
   ["{rt1}"] = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t",
   ["{rt2}"] = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_2:0|t",
@@ -50,6 +70,7 @@ if L then
 	L.fourkings = "The Four Kings"
 	L.runecarver = "Valarjar Runecarver"
 	L.olmyr = "Olmyr the Enlightened"
+	L.solsten = "Solsten"
 	L.purifier = "Valarjar Purifier"
 	L.thundercaller = "Valarjar Thundercaller"
 	L.mystic = "Valarjar Mystic"
@@ -128,8 +149,11 @@ end
 function mod:OnBossEnable()
 	self:RegisterMessage("BigWigs_OnBossEngage", "Disable")
 
-	-- Cleansing Flames, Unruly Yell, Sanctify, Blast of Light, Healing Light, Rune of Healing, Holy Radiance, Lightning Breath, Bear Trap, Charged Pulse
-	self:Log("SPELL_CAST_START", "Casts", 192563, 191508, 198931, 198934, 215433, 199341, 210875)
+	-- Cleansing Flames, Healing Light, Bear Trap, Charged Pulse
+	self:Log("SPELL_CAST_START", "Casts", 192563, 198931, 199341, 210875)
+	self:Log("SPELL_CAST_START", "BlastOfLight", 191508)
+	self:Log("SPELL_CAST_START", "RuneOfHealing", 198934)
+	self:Log("SPELL_CAST_START", "HolyRadiance", 215433)
 	self:Log("SPELL_AURA_APPLIED", "MugofMead", 202285)
 	self:Log("SPELL_CAST_START", "LightningBreath", 198888)
 	self:Log("SPELL_CAST_START", "PenetratingShot", 199210)
@@ -139,9 +163,8 @@ function mod:OnBossEnable()
 	self:Log("SPELL_CAST_START", "CallAncestor", 200969)
 	
 	self:Log("SPELL_CAST_START", "SearingLight", 192288)
-	self:Log("SPELL_CAST_SUCCESS", "SanctifySuccess", 192158)
-	self:Log("SPELL_CAST_SUCCESS", "EyeoftheStormSuccess", 200901)
-	self:Log("SPELL_CAST_START", "EyeOfTheStormOrSanctify", 200901, 192158)
+	self:Log("SPELL_CAST_START", "Sanctify", 192158)
+	self:Log("SPELL_CAST_START", "EyeOfTheStorm", 200901)
 	--[[ Stormforged Sentinel ]]--
 	self:Log("SPELL_CAST_START", "CrackleCast", 199805)
 	self:Log("SPELL_AURA_APPLIED", "GroundEffectDamage", 199818) -- Crackle
@@ -149,8 +172,9 @@ function mod:OnBossEnable()
 	self:Log("SPELL_PERIODIC_MISSED", "GroundEffectDamage", 199818)
 	self:Log("SPELL_AURA_APPLIED", "ProtectiveShield", 198745)
 
-	self:Log("SPELL_AURA_APPLIED", "Thunderstrike", 215430)
-	self:Log("SPELL_AURA_REMOVED", "ThunderstrikeRemoved", 215430)
+	self:Log("SPELL_CAST_SUCCESS", "ThunderstrikeCast", 215430, 198599)
+	self:Log("SPELL_AURA_APPLIED", "Thunderstrike", 215430, 198599) -- Tauri: the debuff is 198599
+	self:Log("SPELL_AURA_REMOVED", "ThunderstrikeRemoved", 215430, 198599)
 	
 	self:Log("SPELL_CAST_START", "ValarjarRunecarver", 198962)
 
@@ -162,6 +186,17 @@ function mod:OnBossEnable()
 	)
 	
 	self:Death("OlmyrSolstenDeath", 97202, 97219)
+
+	-- pull detection for the first-cast bars
+	self:Log("SWING_DAMAGE", "PullDamage", "*")
+	self:Log("SWING_MISSED", "PullDamage", "*")
+	self:Log("RANGE_DAMAGE", "PullDamage", "*")
+	self:Log("RANGE_MISSED", "PullDamage", "*")
+	self:Log("SPELL_DAMAGE", "PullDamage", "*")
+	self:Log("SPELL_MISSED", "PullDamage", "*")
+	self:Log("SPELL_PERIODIC_DAMAGE", "PullDamage", "*")
+	self:Death("MobDied", 97068, 99891, 96640, 95842, 95834, 101637)
+	self:RegisterEvent("PLAYER_REGEN_ENABLED", "OutOfCombat")
 
 	self:RegisterEvent("UNIT_SPELLCAST_START")
 	self:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
@@ -175,6 +210,104 @@ end
 --------------------------------------------------------------------------------
 -- Event Handlers
 --
+
+-- Per-mob timer: text given (e.g. "Spell: King name"), else "Spell {mark}" for a marked mob,
+-- otherwise "Spell (n)". Packmates casting within 1s of each other share one numbered bar.
+function mod:MobBar(key, guid, cd, text)
+	mobCollector[guid] = true
+	if not text then
+		local spell = self:SpellName(key)
+		local unit = self:GetUnitIdByGUID(guid)
+		local raidIndex = unit and GetRaidTargetIndex(unit)
+		if raidIndex and raidIndex > 0 then
+			text = CL.other:format(spell, mark["{rt" .. raidIndex .. "}"])
+		else
+			local own = mobBars[guid .. key]
+			local free
+			for i = 1, 8 do
+				local t = CL.count:format(spell, i)
+				local left = self:BarTimeLeft(t)
+				if left > 0 and math.abs(left - cd) < 1 then
+					mobBars[guid .. key] = t
+					return
+				end
+				if t == own then
+					text = t
+				elseif not free and left < 1 then
+					free = t
+				end
+			end
+			text = text or free
+			if not text then return end
+		end
+	end
+	mobBars[guid .. key] = text
+	self:CDBar(key, cd, text, key)
+end
+
+-- The mob is busy casting something else: its next cast can't come sooner than minLeft.
+function mod:DelayMobBar(key, guid, minLeft)
+	local text = mobBars[guid .. key]
+	if text and self:BarTimeLeft(text) < minLeft then
+		self:CDBar(key, minLeft, text, key)
+	end
+end
+
+function mod:CheckPull(guid)
+	if guid and not mobCollector[guid] then
+		local mobId = self:MobId(guid)
+		local timers = pullTimers[mobId]
+		if timers then
+			for i = 1, #timers do
+				self:MobBar(timers[i][1], guid, timers[i][2])
+			end
+		elseif mobId == 97202 then -- Olmyr the Enlightened
+			mobCollector[guid] = true
+			olmyrTimers:Reset()
+			olmyrTimers:Start(192288, 2.9) -- Searing Light (2.9)
+			olmyrTimers:Start(192158, 7.9) -- Sanctify (7.9)
+		elseif mobId == 97219 then -- Solsten
+			mobCollector[guid] = true
+			self:CDBar(200901, 8) -- Eye of the Storm (8.1)
+		end
+	end
+end
+
+function mod:PullDamage(args)
+	self:CheckPull(args.sourceGUID)
+	self:CheckPull(args.destGUID)
+end
+
+function mod:MobDied(args)
+	mobCollector[args.destGUID] = nil
+	for k, text in next, mobBars do
+		if k:find(args.destGUID, 1, true) == 1 then
+			mobBars[k] = nil
+			local shared = false
+			for _, other in next, mobBars do
+				if other == text then
+					shared = true
+					break
+				end
+			end
+			if not shared then
+				self:StopBar(text)
+			end
+		end
+	end
+end
+
+function mod:OutOfCombat()
+	for i = 1, 4 do
+		if UnitAffectingCombat("party" .. i) then return end
+	end
+	for _, text in next, mobBars do
+		self:StopBar(text)
+	end
+	mobCollector, mobBars = {}, {}
+	olmyrTimers:Pause()
+	self:StopBar(200901) -- Eye of the Storm
+end
 
 function mod:Warmup(_, msg)
 	local name = EJ_GetEncounterInfo(1486)
@@ -190,8 +323,7 @@ function mod:Warmup(_, msg)
 	end
 	if msg:find(L.warmup_trigger2, nil, true) then
 		mobcount = mobcount + 1
-		self:StopBar(192288)
-		self:StopBar(192158)
+		olmyrTimers:Pause() -- Searing Light, Sanctify
 		if mobcount > 1 then
 			self:Bar("warmup", 10, CL.active, 175516)
 			self:Message("warmup", "Neutral", "Long", CL.custom_sec:format(CL.spawned:format(name), 10), 175516)
@@ -213,37 +345,45 @@ end
 
 function mod:LightningBreath(args)
 	self:Message(args.spellId, "Urgent", "Long")
-	self:CDBar(args.spellId, 15.9)
+	self:MobBar(args.spellId, args.sourceGUID, 15) -- Tauri: 15.0-15.1
 end
 
-function mod:EyeOfTheStormOrSanctify(args)
+-- Solsten
+function mod:EyeOfTheStorm(args)
+	if self:MobId(args.sourceGUID) ~= 97219 then return end -- Hyrja casts it too
+	mobCollector[args.sourceGUID] = true
 	self:Message(args.spellId, "Urgent", "Long")
-	self:StopBar(192288)
+	self:CDBar(args.spellId, 29.9) -- Tauri: 29.9-30.2 (cast start to cast start)
 end
 
-function mod:SanctifySuccess(args)
-	self:CDBar(args.spellId, 25.3)
-	self:CDBar(192288, 7)
+-- Olmyr the Enlightened
+function mod:Sanctify(args)
+	mobCollector[args.sourceGUID] = true
+	self:Message(args.spellId, "Urgent", "Long")
+	olmyrTimers:CastStart(args.spellId) -- pushes Searing Light to 7.7s from now
+	olmyrTimers:Start(args.spellId, 30) -- Tauri: 30.1
 end
 
 function mod:SearingLight(args)
-	self:CDBar(args.spellId, 7)
+	mobCollector[args.sourceGUID] = true
 	self:Message(args.spellId, "Urgent", self:Interrupter() and "Alarm", CL.casting:format(args.spellName))
+	olmyrTimers:CastStart(args.spellId)
+	olmyrTimers:Start(args.spellId, 7.9) -- Tauri: 7.9-8.1 when no Sanctify comes in between
 end
 
-function mod:EyeoftheStormSuccess(args)
-	self:CDBar(args.spellId, 27.5)
+-- The Four Kings: one bar per king, named after the king (two kings can be up at once)
+function mod:KingBar(args, cd)
+	self:MobBar(args.spellId, args.sourceGUID, cd, CL.other:format(args.spellName, args.sourceName))
 end
 
 function mod:Sever(args)
 	self:Message(args.spellId, "Important", "Alarm")
-	self:CDBar(args.spellId, 12.5)
+	self:KingBar(args, 12.5)
 end
 
-
 function mod:CallAncestor(args)
-		self:Message(args.spellId, "Info", "Alert")
-		self:CDBar(args.spellId, 25.5)
+	self:Message(args.spellId, "Info", "Alert")
+	self:KingBar(args, 25.5)
 end
 
 do
@@ -278,26 +418,14 @@ do
 		end
 	end
 	function mod:WickedDagger(args)
-		self:CDBar(args.spellId, 13)
+		self:KingBar(args, 13)
 		self:GetUnitTarget(printTarget, 0.1, args.sourceGUID)
 	end
 end
 
 function mod:UnrulyYell(args)
-	self:Message(args.spellId, "Important", "Alarm")
-	
-    local unit = self:GetUnitIdByGUID(args.sourceGUID)
-    local raidIndex = unit and GetRaidTargetIndex(unit)
-    if raidIndex and raidIndex > 0 then
-        self:CDBar(199726, 20, CL.other:format(self:SpellName(199726), mark["{rt" .. raidIndex .. "}"]), 199726)
-		return
-    end
-    for i = 1, 8 do
-        if self:BarTimeLeft(CL.count:format(self:SpellName(199726), i)) < 1 then
-            self:Bar(199726, 20, CL.count:format(self:SpellName(199726), i))
-            break
-        end
-    end	
+	self:Message(args.spellId, "Important", "Alarm", CL.other:format(args.spellName, args.sourceName))
+	self:KingBar(args, 20)
 end
 
 function mod:PenetratingShot(args)
@@ -305,29 +433,46 @@ function mod:PenetratingShot(args)
 end
 
 do
-	local prev = nil
+	-- Tauri: Penetrating Shot has no CLEU cast events, only UNIT_SPELLCAST_*
+	local seen = {} -- [castGUID] = true, the same cast fires for every unit token (target, nameplate...)
 	function mod:UNIT_SPELLCAST_START(_, unit, _, _, spellGUID, spellId)
-		if spellId == 199210 and spellGUID ~= prev then
-			prev = spellGUID
+		if spellId == 199210 and not seen[spellGUID] then
+			seen[spellGUID] = true
 			self:Message(199210, "Important", "Long")
-			local unit = self:GetUnitIdByGUID(UnitGUID(unit))
-			local raidIndex = unit and GetRaidTargetIndex(unit)
-			if raidIndex and raidIndex > 0 then
-				self:CDBar(199210, 19, CL.other:format(self:SpellName(199210), mark["{rt" .. raidIndex .. "}"]), 199210)
-				return
+			local guid = UnitGUID(unit)
+			if guid then
+				self:MobBar(199210, guid, 21) -- Tauri: 21.3 (4x)
 			end
-			for i = 1, 8 do
-				if self:BarTimeLeft(CL.count:format(self:SpellName(199210), i)) < 1 then
-					self:Bar(199210, 19, CL.count:format(self:SpellName(199210), i))
-					break
-				end
-			end
-		end	
+		end
 	end
 end
 
 function mod:Casts(args)
 	self:Message(args.spellId, "Important", "Alarm")
+end
+
+-- Valarjar Aspirant
+function mod:BlastOfLight(args)
+	self:Message(args.spellId, "Important", "Alarm")
+	self:MobBar(args.spellId, args.sourceGUID, 17.9) -- Tauri: 18.0-18.1, it leaps (Valkyra's Advance) 1.9s before
+end
+
+-- Valarjar Mystic
+function mod:RuneOfHealing(args)
+	self:Message(args.spellId, "Important", "Alarm")
+	self:MobBar(args.spellId, args.sourceGUID, 31.4) -- Tauri: 31.4-31.6
+	self:DelayMobBar(215433, args.sourceGUID, 1.6) -- no Holy Radiance during the 1.6s cast
+end
+
+function mod:HolyRadiance(args)
+	self:Message(args.spellId, "Important", "Alarm")
+	self:MobBar(args.spellId, args.sourceGUID, 17.9) -- Tauri: 18.0-18.1
+	self:DelayMobBar(198934, args.sourceGUID, 2.5) -- no Rune of Healing during the 2.5s cast
+end
+
+-- Valarjar Thundercaller
+function mod:ThunderstrikeCast(args)
+	self:MobBar(215430, args.sourceGUID, 19.9) -- Tauri: 20.0-20.2, a cast is sometimes skipped (40s)
 end
 
 do
@@ -355,15 +500,15 @@ function mod:Thunderstrike(args)
 		self:OpenProximity(215430, 8)
 		self:Say(215430)
 		self:Flash(215430)
-		self:TargetMessage(args.spellId, args.destName, "Personal", "Sonar")
-	elseif not self:Me(args.destGUID) then
-		self:TargetMessage(args.spellId, args.destName, "Personal", "Warning")
+		self:TargetMessage(215430, args.destName, "Personal", "Sonar")
+	else
+		self:TargetMessage(215430, args.destName, "Personal", "Warning")
 	end
 end
 
 function mod:ThunderstrikeRemoved(args)
 	if self:Me(args.destGUID) then
-		self:CloseProximity(args.spellId)
+		self:CloseProximity(215430)
 	end
 end
 
@@ -477,6 +622,7 @@ pullBtn:RegisterForClicks("AnyDown")
 end
 
 function mod:KingsDeath(args)
+	self:MobDied(args) -- stop this king's bars
 	local GodKingSkovaldMod = BigWigs:GetBossModule("God-King Skovald", true)
 	if GodKingSkovaldMod then
 		GodKingSkovaldMod:Enable()
@@ -489,9 +635,9 @@ function mod:OlmyrSolstenDeath(args)
 	if mobcount > 1 then
 		self:Bar("warmup", 10, CL.active, 175516)
 	end
+	mobCollector[args.destGUID] = nil
 	if mobId == 97202 then
-		self:StopBar(192288)
-		self:StopBar(192158)
+		olmyrTimers:Pause() -- Searing Light, Sanctify
 	elseif mobId == 97219 then 
 		self:StopBar(191976)
 		self:StopBar(200901)
