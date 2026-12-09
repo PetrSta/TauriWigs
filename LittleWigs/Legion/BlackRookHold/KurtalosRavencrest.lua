@@ -54,6 +54,7 @@ function mod:OnBossEnable()
 	self:Log("SPELL_CAST_START", "StingingSwarm", 201733)
 	self:Log("SPELL_CAST_START", "CloudOfHypnosis", 199143)
 	self:Log("SPELL_CAST_START", "DreadlordsGuise", 199193)
+	self:Log("SPELL_AURA_REMOVED", "DreadlordsGuiseRemoved", 199193)
 	self:Log("SPELL_AURA_APPLIED", "StingingSwarmApplied", 201733)
 	self:Log("SPELL_CAST_SUCCESS", "StingingSwarmEnd", 201733)
 	self:RegisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT", "CheckBossStatus")
@@ -160,15 +161,20 @@ function mod:DreadlordsGuise(args)
 	self:StopBar(199143) -- Cloud of Hypnosis
 	self:StopBar(198820) -- Dark Blast
 	if mod:Mythic() then
-		self:CastBar(199193, 19) -- 27 on normal
+		-- Tauri, cast start to buff removed: 25.0, 25.3, 25.2, 25.0, 24.9 (19 on retail)
+		self:CastBar(199193, 24.9)
 		self:Bar(199193, 84) -- Tauri: 84.1
-		-- Tauri, from Guile cast start: Volley 25.3, 25.1, 25.0; Cloud 28.2, 28.1; Swarm 35.9, 35.7
-		self:ScheduleTimer("Bar", 19, 202019, 6) -- Shadow Bolt Volley
-		self:ScheduleTimer("CDBar", 19, 199143, 9) -- Cloud of Hypnosis
-		self:ScheduleTimer("CDBar", 19, 201733, 16.5) -- Stinging Swarm
+		-- Next bars start when the Guile buff fades (DreadlordsGuiseRemoved), not while he is still hidden
 	else
 		self:Bar(args.spellId, 27) -- longer than 23 on Norm/hc
 	end
+end
+
+function mod:DreadlordsGuiseRemoved(args)
+	if self:MobId(args.destGUID) ~= 98970 or not self:Mythic() then return end
+	-- Tauri, from Guile buff removed: Volley 0.1 (no bar, cast warning only); Cloud 3.1, 3.1, 3.1, 3.1; Swarm 10.7, 10.8, 10.7, 10.7
+	self:CDBar(199143, 3) -- Cloud of Hypnosis
+	self:CDBar(201733, 10.6) -- Stinging Swarm
 end
 
 function mod:CloudOfHypnosis(args)
@@ -223,6 +229,7 @@ function mod:KurtalosDeath()
 	self:Message("stages", "Neutral", "Long", -12509, false)
 	self:StopBar(198820) -- Dark Blast
 	self:StopBar(198641) -- Whirling Blade
+	self:StopBar(CL.count:format(self:SpellName(198635), unerringShearCount)) -- Unerring Shear
 	-- Tauri, from Kur'talos death: Volley 17.7, 17.8, 17.7; Swarm 23.6, 23.6, 23.6; Cloud (cast start) 28.7, 28.5, 28.5; Guile 38.8, 38.8, 38.8
 	self:Bar(202019, 17.7) -- Shadow Bolt Volley
 	self:CDBar(201733, 23.5) -- Stinging Swarm

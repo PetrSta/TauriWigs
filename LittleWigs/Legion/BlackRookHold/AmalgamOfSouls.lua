@@ -18,6 +18,17 @@ local gorgeCount = 0
 local addsKilled = 0
 local soulsDone = 0 -- souls killed + souls absorbed by the boss (Soulgorge)
 
+-- Tauri: the boss can't start an ability while casting another one, the ability is
+-- then cast right after the blocking cast ends (no extra gap)
+local timedSpells = {195254, 194966, 194956} -- Swirling Scythe, Soul Echoes, Reap Soul
+local castTimes = {
+	[195254] = 0.5, -- Swirling Scythe, Tauri: 0.5-0.6
+	[194966] = 1.5, -- Soul Echoes, Tauri: 1.5-1.7
+	[194956] = 3.1, -- Reap Soul, Tauri: 3.1-3.2
+}
+local nextCast = {} -- [spellId] = GetTime() when the bar ends
+local pausedTimers = {} -- [spellId] = time left on the bar when Call Souls started (can be negative)
+
 --------------------------------------------------------------------------------
 -- Initialization
 --
@@ -59,9 +70,11 @@ function mod:OnEngage()
 	gorgeCount = 0
 	addsKilled = 0
 	soulsDone = 0
-	self:Bar(195254, 7.8) -- Swirling scythe, Tauri: 8.0
-	self:Bar(194966, 15.5) -- Soul Echoes, Tauri: 15.6
-	self:Bar(194956, 20) -- Reap Soul, Tauri: 20.1
+	wipe(nextCast)
+	wipe(pausedTimers)
+	self:StartTimer(195254, 7.8) -- Swirling scythe, Tauri: 8.0, 8.1
+	self:StartTimer(194966, 15.5) -- Soul Echoes, Tauri: 15.6
+	self:StartTimer(194956, 20) -- Reap Soul, Tauri: 20.1
 	local BlackRookHoldTrashMod = BigWigs:GetBossModule("Black Rook Hold Trash", true)
 	if BlackRookHoldTrashMod then
 		BlackRookHoldTrashMod:Enable()
@@ -71,6 +84,28 @@ end
 --------------------------------------------------------------------------------
 -- Event Handlers
 --
+
+function mod:StartTimer(key, duration, cd)
+	if cd then
+		self:CDBar(key, duration)
+	else
+		self:Bar(key, duration)
+	end
+	nextCast[key] = GetTime() + duration
+end
+
+-- Called on the START of a blocking cast: abilities that would come off cooldown
+-- during the cast are cast right after it instead.
+function mod:DelayTimers(blockingKey)
+	local castTime = castTimes[blockingKey]
+	local t = GetTime()
+	for i = 1, #timedSpells do
+		local key = timedSpells[i]
+		if key ~= blockingKey and nextCast[key] and nextCast[key] - t < castTime then
+			self:StartTimer(key, castTime, true)
+		end
+	end
+end
 
 function mod:Soulgorge(args)
 	-- Tauri: the souls also apply Soulgorge to themselves, only count stacks on the boss
@@ -86,10 +121,16 @@ function mod:SoulBurstStart(args)
 end
 
 function mod:SoulBurstSuccess(args)
-	-- Tauri (from Soul Burst success): Reap 3.6/6.0, Scythe 8.6/16.7, Echoes 16.5/17.5
-	self:CDBar(194956, 3.5) -- Reap Soul
-	self:CDBar(195254, 8.5) -- Swirling scythe
-	self:CDBar(194966, 16) -- Soul Echoes
+	-- Tauri: the timers are frozen from Call Souls and resume 9.6-10.6s after Soul Burst
+	-- success with the time they had left (bars that already expired continue negative):
+	-- left at Call Souls + 9.6 matched every first cast (Reap 3.6/12.1, Scythe 8.6/23.2, Echoes 16.5/10.4)
+	for i = 1, #timedSpells do
+		local key = timedSpells[i]
+		if pausedTimers[key] then
+			self:StartTimer(key, math.max(pausedTimers[key] + 9.5, 1), true)
+		end
+	end
+	wipe(pausedTimers)
 	gorgeCount = 0
 end
 
@@ -99,13 +140,18 @@ function mod:CallSouls(args)
 	self:Message(args.spellId, "Positive", "Long", CL.percent:format(50, args.spellName))
 	-- Tauri: Soul Burst is not on a timer (53.4s/70.7s after Call Souls), it starts ~2.1s
 	-- after the 7th soul is killed or absorbed, see mod:SoulDone()
-	self:StopBar(195254) -- Swirling scythe
-	self:StopBar(194966) -- Soul Echoes
-	self:StopBar(194956) -- Reap Soul
+	local t = GetTime()
+	for i = 1, #timedSpells do
+		local key = timedSpells[i]
+		pausedTimers[key] = nextCast[key] and nextCast[key] - t
+		nextCast[key] = nil
+		self:StopBar(key)
+	end
 end
 
 function mod:ReapSoul(args)
-	self:Bar(args.spellId, 13) -- Tauri: 13.0, 13.0, 13.0, 13.0, 13.1 (14.5 when delayed by Soul Echoes)
+	self:DelayTimers(args.spellId)
+	self:StartTimer(args.spellId, 13) -- Tauri: 13.0, 13.0, 13.0, 13.0, 13.1
 	if self:Tank() then
 		self:Message(args.spellId, "Attention", "Warning", CL.incoming:format(args.spellName))
 	end
@@ -129,18 +175,19 @@ do
 		end
 	end
 	function mod:SwirlingScythe(args)
-		self:Bar(195254, 20) -- Tauri: 20.5, 20.8, 20.5
+		self:DelayTimers(195254)
+		self:StartTimer(195254, 20) -- Tauri: 20.5, 20.8, 20.5
 		self:GetUnitTarget(printTarget, 0.3, args.sourceGUID)
 	end
 end
 
 function mod:SwirlingScytheSuccess(args)
 	self:PrimaryIcon(195254, nil)
-	self:Bar(args.spellId, 19.5) -- Tauri (success to next start): 20.0, 20.3, 20.0
+	self:StartTimer(args.spellId, 19.5) -- Tauri (success to next start): 20.0, 20.3, 20.0
 end
 
 function mod:SoulEchoes(args)
-	self:Bar(args.spellId, 25.5) -- Tauri (success to next start): 25.9, 25.9
+	self:StartTimer(args.spellId, 25.5) -- Tauri (success to next start): 25.9, 25.9
 end
 
 function mod:SoulEchoesApplied(args)
@@ -167,6 +214,7 @@ do
 		end
 	end
 	function mod:Echoes(args)
+		self:DelayTimers(args.spellId)
 		self:GetUnitTarget(printTarget, 0.3, args.sourceGUID)
 	end
 end
