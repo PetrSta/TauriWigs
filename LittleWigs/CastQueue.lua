@@ -24,8 +24,6 @@
 -- that other casts don't delay (it still delays the others).
 -- `delays = {[key] = seconds}` gives a longer wait than `cast` before that one
 -- ability can start (e.g. Harbaron casts no Cosmic Scythe for 8.5s after Fragment).
--- `uncertain = true` marks an ability whose cooldown varies a lot: its expected
--- cast doesn't push other bars back, only its real cast start does.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -45,7 +43,7 @@ function ns.NewCastQueue(mod, spells)
 	local self = setmetatable({mod = mod, spells = {}, due = {}, shown = {}, text = {}, busyUntil = 0, busyFor = {}}, queue)
 	for i = 1, #spells do
 		local s = spells[i]
-		self.spells[s[1]] = {cast = s.cast or 0, priority = i, unblocked = s.unblocked, delays = s.delays, uncertain = s.uncertain}
+		self.spells[s[1]] = {cast = s.cast or 0, priority = i, unblocked = s.unblocked, delays = s.delays}
 	end
 	return self
 end
@@ -162,13 +160,11 @@ function queue:Resolve()
 			self.mod:CDBar(key, bestStart - now, self.text[key])
 		end
 		local spell = self.spells[key]
-		if not spell.uncertain then -- an uncertain cast may come later: don't push the others for it
-			free = max(free, bestStart + spell.cast)
-			blockerDue = bestStart <= due and due or nil
-			if spell.delays then
-				for other, delay in next, spell.delays do
-					freeFor[other] = max(freeFor[other] or 0, bestStart + delay)
-				end
+		free = max(free, bestStart + spell.cast)
+		blockerDue = bestStart <= due and due or nil
+		if spell.delays then
+			for other, delay in next, spell.delays do
+				freeFor[other] = max(freeFor[other] or 0, bestStart + delay)
 			end
 		end
 	end
