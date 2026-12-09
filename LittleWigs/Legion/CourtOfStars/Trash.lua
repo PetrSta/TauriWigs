@@ -345,7 +345,7 @@ function mod:OnBossEnable()
 	-- Whirling Blades
 	self:Log("SPELL_CAST_START", "WhirlingBlades", 209378)
 	-- Disintegration Beam
-	self:Log("SPELL_CAST_SUCCESS", "DisintegrationBeam", 207980)
+	self:Log("SPELL_CAST_START", "DisintegrationBeam", 207980)
 	-- Eye Storm
 	self:Log("SPELL_CAST_START", "EyeStorm", 212784)
 	-- Jazshariu
@@ -375,7 +375,7 @@ function mod:OnBossEnable()
 	self:RegisterEvent("UNIT_COMBAT", "CheckPull")
 	self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", "CheckPull")
 	self:RegisterEvent("UNIT_HEALTH_FREQUENT", "CheckPull")
-	self:Death("DeathsId", 105699, 104275, 104274, 105715, 104273, 104278, 104300, 107435)
+	self:Death("DeathsId", 105699, 104270, 104275, 104274, 105715, 104273, 104278, 104300, 107435)
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", "ResetmobListActive")
 	self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 
@@ -397,14 +397,14 @@ end
 
 local mobList = {
     ["105699"] = { cdBar = 209516, cdBarDuration = 8.2, castBar = 16.4 },
-    ["104270"] = { cdBar = 225100, cdBarDuration = 7.5 },
-    ["104275"] = { cdBar = 209378, cdBarDuration = 7.7 },
-    ["104274"] = { cdBar = 207980, cdBarDuration = 7.7 },
-    ["105715"] = { cdBar = 212784, cdBarDuration = 9 },
-    ["104273"] = { cdBar = 207979, cdBarDuration = 8.3 },
-    ["104278"] = { cdBar = 211464, cdBarDuration = 7.7 },
-    ["104300"] = { cdBar = 211470, cdBarDuration = 7.7 },
-    ["107435"] = { cdBars = { 214692, 214688, 214690 }, cdBarDurations = { 14, 2, 8 } }
+    ["104270"] = { cdBar = 225100, cdBarDuration = 9.9 },
+    ["104275"] = { cdBar = 209378, cdBarDuration = 10 },
+    ["104274"] = { cdBar = 207980, cdBarDuration = 4 },
+    ["105715"] = { cdBar = 212784, cdBarDuration = 9.4 },
+    ["104273"] = { cdBar = 207979, cdBarDuration = 6 },
+    ["104278"] = { cdBar = 211464, cdBarDuration = 12 },
+    ["104300"] = { cdBars = { 211470, 211473 }, cdBarDurations = { 7.7, 34 }, tankOnly = { [211473] = true } }, -- Shadow Slash bar only for tanks (same as ShadowSlash handler)
+    ["107435"] = { cdBars = { 214692, 214688, 214690 }, cdBarDurations = { 11, 3, 5.6 } }
 }
 
 local mobListActive = {}
@@ -412,7 +412,9 @@ local mobListActive = {}
 local function handleMobData(mod, mobData)
     if mobData.cdBars then
         for i, cdBar in ipairs(mobData.cdBars) do
-            mod:CDBar(cdBar, mobData.cdBarDurations[i])
+            if not (mobData.tankOnly and mobData.tankOnly[cdBar]) or mod:Tank() then
+                mod:CDBar(cdBar, mobData.cdBarDurations[i])
+            end
         end
     else
         mod:CDBar(mobData.cdBar, mobData.cdBarDuration)
@@ -452,7 +454,7 @@ end
 function mod:DeathsId(args)
     local guid = args.destGUID
     local unitid = select(6, strsplit("-", guid))
-    local mobData = mobList[self:MobId(guid)]
+    local mobData = mobList[unitid] -- mobList keys are strings, MobId() returns a number
     
     if mobData then
         if mobData.cdBars then
@@ -510,16 +512,16 @@ do
 	local preva = 0
 	function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, spellGUID, spellId)
 		local t = GetTime()
-		if spellId == 209515 and spellGUID ~= prev and t-preva > 6 then
+		if spellId == 209515 and spellGUID ~= prev then
 			prev = spellGUID
 			self:Message(209516, "Urgent", "Warning")
 			self:PlaySound(209516, "Cat")
-			self:CDBar(209516, 8.2)
-			self:CastBar(209516, 16.4)
-		elseif spellId == 209515 and spellGUID ~= prev and t-preva < 6 then
-			prev = spellGUID
-			self:Message(209516, "Urgent", "Warning")
-			self:PlaySound(209516, "Cat")
+			-- Only the first Mana Fang of a volley restarts the bars; other sabers casting within 6s just warn
+			if t-preva > 6 then
+				preva = t
+				self:CDBar(209516, 8.2)
+				self:CastBar(209516, 16.4)
+			end
 		end
 	end
 end
@@ -711,11 +713,25 @@ do
 	}
 
 	local knownClues, clueCount, timer = {}, 0, nil
+	local spyFoundTime = 0
 
 	function mod:OnBossDisable()
 		clueCount = 0
 		timer = nil
 		wipe(knownClues)
+	end
+
+	-- Shared by CHAT_MSG_MONSTER_SAY (only heard by players in /say range) and the "spyFound" sync,
+	-- throttled because the finder gets both the say and its own sync (locally + echoed back)
+	local function spyFound(self, target)
+		local t = GetTime()
+		if t - spyFoundTime < 30 then return end
+		spyFoundTime = t
+		if self:GetOption("spy_helper") > 0 then
+			self:Message("spy_helper", "Positive", "Info", L.spyFound:format(self:ColorName(target)), false)
+			self:CloseInfo("spy_helper")
+		end
+		self:UnregisterEvent("PLAYER_TARGET_CHANGED")
 	end
 
 	local function sendChatMessage(msg, english)
@@ -793,9 +809,11 @@ do
 
 	function mod:CHAT_MSG_MONSTER_SAY(_, msg, _, _, _, target)
 		if msg:find(L.spyFoundPattern) and self:GetOption("spy_helper") > 0 then
-			self:Message("spy_helper", "Positive", "Info", L.spyFound:format(self:ColorName(target)), false)
-			self:CloseInfo("spy_helper")
-			self:UnregisterEvent("PLAYER_TARGET_CHANGED")
+			local firstTime = GetTime() - spyFoundTime >= 30
+			spyFound(self, target)
+			if firstTime then
+				self:Sync("spyFound", target) -- players out of /say range don't get CHAT_MSG_MONSTER_SAY
+			end
 			if target == self:UnitName("player") then
 				sendChatMessage(L.spyFoundChat, englishSpyFound ~= L.spyFoundChat and englishSpyFound)
 				if GetRaidTargetIndex("target") ~= 8 then
@@ -1162,6 +1180,8 @@ do
             spylist[data] = true
 		elseif msg == "recheckmarks" then
             self:ScheduleTimer(CheckTargets, 0.1) 
+		elseif msg == "spyFound" and data then
+			spyFound(self, data)
 		end
 	end
 end
@@ -1186,9 +1206,9 @@ do
 	local prev = 0
 	function mod:ChargingStation(args)
 		local t = GetTime()
-		if t-prev > 7 then
+		if t-prev > 10 then
 			prev = t
-			self:CDBar(args.spellId, 8)
+			self:CDBar(args.spellId, 15)
 		end
 		self:Message(args.spellId, "Attention", "Alert", CL.casting:format(args.spellName))
 	end
@@ -1246,12 +1266,12 @@ end
 
 function mod:WhirlingBlades(args)
 	self:Message(args.spellId, "Attention", "Long")
-	self:CDBar(args.spellId, 18)
+	self:CDBar(args.spellId, 19)
 end
 
 function mod:DisintegrationBeam(args)
 	self:Message(args.spellId, "Attention", "Long")
-	self:CDBar(args.spellId, 13)
+	self:CDBar(args.spellId, 11)
 end
 
 function mod:EyeStorm(args)
@@ -1260,12 +1280,12 @@ function mod:EyeStorm(args)
     local unit = self:GetUnitIdByGUID(args.sourceGUID)
     local raidIndex = unit and GetRaidTargetIndex(unit)
     if raidIndex and raidIndex > 0 then
-        self:CDBar(212784, 25, CL.other:format(self:SpellName(212784), mark["{rt" .. raidIndex .. "}"]), 212784)
+        self:CDBar(212784, 20, CL.other:format(self:SpellName(212784), mark["{rt" .. raidIndex .. "}"]), 212784)
 		return
     end
     for i = 1, 8 do
         if self:BarTimeLeft(CL.count:format(self:SpellName(212784), i)) < 1 then
-            self:Bar(212784, 25, CL.count:format(self:SpellName(212784), i))
+            self:Bar(212784, 20, CL.count:format(self:SpellName(212784), i))
             break
         end
     end	
@@ -1273,7 +1293,7 @@ end
 
 function mod:Shockwave(args)
 	self:Message(args.spellId, "Attention", "Long")
-	self:CDBar(args.spellId, 8.3)
+	self:CDBar(args.spellId, 8)
 end
 
 function mod:FelDetonation(args)
@@ -1283,12 +1303,12 @@ end
 
 function mod:ShadowMistress(args)
 	self:Message(args.spellId, "Attention", "Long")
-	self:CDBar(args.spellId, 18)
+	self:CDBar(args.spellId, 34)
 end
 
 function mod:ShadowSlash(args)
 	if self:Tank() then
-			self:CDBar(args.spellId, 18)
+		self:CDBar(args.spellId, 36)
 	end
 end
 
@@ -1299,12 +1319,12 @@ end
 
 function mod:Cripple(args)
 	self:Message(args.spellId, "Attention", "Long")
-	self:CDBar(args.spellId, 20.5)
+	self:CDBar(args.spellId, 20)
 end
 
 function mod:CarrionSwarm(args)
 	self:Message(args.spellId, "Attention", "Long")
-	self:CDBar(args.spellId, 20.5)
+	self:CDBar(args.spellId, 20)
 end
 
 do
