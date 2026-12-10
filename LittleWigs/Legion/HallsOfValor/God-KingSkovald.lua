@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("God-King Skovald", 1477, 1488)
 if not mod then return end
 mod:RegisterEnableMob(
@@ -20,15 +21,26 @@ if L then
 	L.warmup_text = "God-King Skovald Active"
 	L.warmup_trigger = "The vanquishers have already taken possession of it, Skovald, as was their right. Your protest comes too late."
 	L.warmup_trigger_2 = "If these false champions will not yield the aegis by choice... then they will surrender it in death!"
+	L.fake_rush = "%s (fake)"
 end
 
 --------------------------------------------------------------------------------
 -- Locals
 --
 
-local RagnarokCount = 0
-local SavageCount = 0
-local FelblazeCount = 0
+-- Tauri: Skovald can't start an ability while casting another one, the ability is
+-- then cast right after the blocking cast ends, see LittleWigs/CastQueue.lua
+local timers = ns.NewCastQueue(mod, {
+	{193659, cast = 1.1}, -- Felblaze Rush, Tauri: 1.2 cast, a Savage Blade that is due comes right after it
+	{193668, cast = 5}, -- Savage Blade, Tauri: 1.9-2.1 cast, then no Felblaze Rush for 3.1s more
+	{193826, cast = 12.2, unblocked = true}, -- Ragnarok (energy), Tauri: 3s cast + 9s channel, next cast 12.3-12.4 after its start
+	{194112, cast = 1.4, delays = {[193659] = 10.6}}, -- Claim the Aegis!, Tauri: Felblaze Rush 10.6-10.9 after its start (Aegis buff on Skovald)
+	{"aegis", delays = {[193659] = 13.5}}, -- Aegis dropped by the player, Tauri: Felblaze Rush 13.6-15.4 later
+})
+
+local savageDue = 0 -- when Savage Blade comes off cooldown
+local aegisDropped = nil -- when the player dropped the Aegis (Skovald goes to claim it)
+local fakeRush = false
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -52,23 +64,28 @@ function mod:OnBossEnable()
 	self:Log("SPELL_CAST_SUCCESS", "Ragnarok", 193826)
 	self:Log("SPELL_CAST_START", "FelblazeRush", 193659)
 	self:Log("SPELL_CAST_SUCCESS", "FelblazeRushEnd", 193659)
+	self:Log("SPELL_CAST_START", "ClaimTheAegis", 194112)
 
 	self:Log("SPELL_AURA_APPLIED", "AegisOfAggramarPickedUpByPlayer", 193783)
+	self:Log("SPELL_AURA_REMOVED", "AegisOfAggramarDroppedByPlayer", 193783)
 	self:Log("SPELL_AURA_REMOVED", "AegisOfAggramarDroppedBySkovald", 193983)
-	self:Log("SPELL_CAST_SUCCESS", "AegisofAggramarApplied", 193983)
 	self:Log("SPELL_AURA_APPLIED", "InfernalFlamesDamage", 193702)
 	self:Log("SPELL_PERIODIC_DAMAGE", "InfernalFlamesDamage", 193702)
 	self:Log("SPELL_PERIODIC_MISSED", "InfernalFlamesDamage", 193702)
 	self:Death("SkovaldDeath", 95675)
 end
 
+local function startSavageBlade(length)
+	savageDue = GetTime() + length
+	timers:Start(193668, length)
+end
+
 function mod:OnEngage()
-	RagnarokCount = 0
-	SavageCount = 0
-	FelblazeCount = 0
-	self:CDBar(193826, 13) -- Ragnarok
-	self:CDBar(193668, self:Normal() and 24 or 26) -- Savage Blade
-	self:CDBar(193659, 6) -- Felblaze Rush
+	aegisDropped = nil
+	timers:Reset()
+	timers:Start(193826, 12) -- Ragnarok, Tauri: 12.1 (starts with 80 energy)
+	startSavageBlade(self:Normal() and 24 or 30) -- Tauri mythic: 30.1
+	timers:Start(193659, 9.9) -- Felblaze Rush, Tauri: 10.0
 end
 
 --------------------------------------------------------------------------------
@@ -81,21 +98,26 @@ function mod:AegisOfAggramarPickedUpByPlayer(args)
 	end
 end
 
-function mod:AegisOfAggramarDroppedBySkovald(args)
-	self:Message(193783, "Neutral", "Info", CL.removed:format(args.spellName))
+function mod:AegisOfAggramarDroppedByPlayer()
+	-- Skovald goes to claim the Aegis: Felblaze Rush waits for the claim,
+	-- the Savage Blade cooldown pauses until he starts claiming it
+	aegisDropped = GetTime()
+	timers:CastStart("aegis")
 end
 
-function mod:AegisofAggramarApplied(args)
-	if RagnarokCount == 1 and FelblazeCount == 1 and SavageCount == 1 then
-		self:CDBar(193659, 11.8) -- Felblaze Rush
-		self:CDBar(193668, 16.8)
-	elseif RagnarokCount == 1 and FelblazeCount == 1 and SavageCount == 0 then
-		self:CDBar(193659, 16.8) -- Felblaze Rush
-		self:CDBar(193668, 11.8)
-	elseif RagnarokCount == 1 and FelblazeCount == 0 and SavageCount == 0 then
-		self:CDBar(193659, 11.5) -- Felblaze Rush
-		self:CDBar(193668, 16.2)
+function mod:ClaimTheAegis(args)
+	timers:CastStart(args.spellId)
+	if aegisDropped then
+		-- Tauri: Savage Blade 18 + (claim start - Aegis drop) + 0.2-0.4 after the previous one
+		local t = GetTime()
+		savageDue = savageDue + (t - aegisDropped) + 0.2
+		aegisDropped = nil
+		timers:Start(193668, savageDue - t)
 	end
+end
+
+function mod:AegisOfAggramarDroppedBySkovald(args)
+	self:Message(193783, "Neutral", "Info", CL.removed:format(args.spellName))
 end
 
 function mod:Warmup(event, msg)
@@ -110,37 +132,28 @@ end
 
 function mod:SavageBlade(args)
 	self:Message(args.spellId, "Attention", self:Tank() and "Warning")
-	self:CDBar(args.spellId, 18) -- pull:24.3, 24.3, 17.8, 20.9 / hc pull:48.6, 19.5 / m pull:47.3, 24.3, 37.6
-	if RagnarokCount == 1 and SavageCount == 0 then
-		self:CDBar(args.spellId, 21)
-	elseif RagnarokCount == 1 and SavageCount == 1 then
-		self:CDBar(args.spellId, 22)
-	elseif RagnarokCount == 1 and SavageCount == 2 then
-		self:CDBar(args.spellId, 22)
-	elseif RagnarokCount == 1 and SavageCount == 3 then
-		self:CDBar(args.spellId, 22)
-	end
-	SavageCount = SavageCount + 1
+	timers:CastStart(args.spellId)
+	startSavageBlade(17.9) -- Tauri: 17.9-18.1 (more when delayed by another cast or the Aegis claim)
 end
 
 function mod:RagnarokStart(args)
 	self:Message(args.spellId, "Urgent", "Long")
-	SavageCount = 0
-	FelblazeCount = 0
+	timers:CastStart(args.spellId)
 end
 
 function mod:Ragnarok(args)
-	self:CDBar(args.spellId, 61.7) -- pull:11.4, 63.5
-	RagnarokCount = 1
-	self:CDBar(193659, 9)
-	self:CDBar(193668, 14)
+	timers:Start(args.spellId, 59.5) -- energy, Tauri: 59.8-60.0 after the cast ends
 end
 
 do
 	local prev = 0
 	local function printTarget(self, name, guid)
 		local t = GetTime()
-		if self:Me(guid) then
+		if fakeRush then
+			-- Savage Blade comes right as the cast ends and cancels the rush: no charge, no damage
+			prev = t
+			self:TargetMessage(193659, name, "Neutral", nil, L.fake_rush:format(self:SpellName(193659)))
+		elseif self:Me(guid) then
 			prev = t
 			self:TargetMessage(193659, name, "Personal", "Bam")
 			self:Say(193659)
@@ -150,20 +163,16 @@ do
 		end
 	end
 	function mod:FelblazeRush(args)
+		timers:CastStart(args.spellId)
+		-- Tauri: a Savage Blade that comes due during the cast (after Ragnarok) starts the moment
+		-- the cast ends and cancels the rush; otherwise it came 2.7s or more after the cast start
+		local savageLeft = timers:TimeLeft(193668)
+		fakeRush = savageLeft and savageLeft < 1.5 or false
 		self:GetUnitTarget(printTarget, 0.3, args.sourceGUID)
-		self:PrimaryIcon(193659, args.destName)
-		if RagnarokCount == 1 and FelblazeCount == 0 then
-			self:CDBar(args.spellId, 11)
-		elseif RagnarokCount == 1 and FelblazeCount == 1 then
-			self:CDBar(args.spellId, 11)
-		elseif RagnarokCount == 1 and FelblazeCount == 2 then
-			self:CDBar(args.spellId, 11)
-		elseif RagnarokCount == 1 and FelblazeCount == 3 then
-			self:CDBar(args.spellId, 11)
-		elseif RagnarokCount == 1 and FelblazeCount == 4 then
-			self:CDBar(args.spellId, 11)
+		if not fakeRush then
+			self:PrimaryIcon(193659, args.destName)
 		end
-		FelblazeCount = FelblazeCount + 1
+		timers:Start(args.spellId, 9.9) -- Tauri: 10.0-10.3 (more when delayed by another cast)
 	end
 	function mod:FelblazeRushEnd(args)
 		self:PrimaryIcon(193659, nil)

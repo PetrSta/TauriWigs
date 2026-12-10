@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Hyrja", 1477, 1486)
 if not mod then return end
 mod:RegisterEnableMob(95833)
@@ -12,9 +13,21 @@ mod.engageId = 1806 -- Fires when you attack the 2 mobs prior to the boss...
 -- Locals
 --
 
-local nextArcingBolt, nextExpelLight = 0, 0
-local ShieldCount = 0
-local list = mod:NewTargetList()
+-- Tauri: every ability waits for the cast in progress (Arcing Bolt and Shield of
+-- Light always come right after Eye of the Storm / Sanctify, Choose Special waits
+-- for Arcing Bolt), so they share a cast queue.
+local timers = ns.NewCastQueue(mod, {
+	{191976, cast = 1.35}, -- Arcing Bolt
+	{200901, cast = 13.2}, -- Eye of the Storm (4s cast + 9s channel)
+	{192307, cast = 11.6}, -- Sanctify (2.5s cast + 9s channel)
+	{192048, cast = 0}, -- Expel Light (instant)
+	{192018, cast = 2}, -- Shield of Light
+})
+
+-- Mystic Empowerment: the special (every 30s) is Sanctify when the newest active
+-- empowerment is Holy, otherwise Eye of the Storm.
+local thunder, holy, newest = false, false, nil
+local nextSpecial = 200901
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -39,6 +52,7 @@ function mod:OnBossEnable()
 	self:Log("SPELL_CAST_START", "ArcingBolt", 191976)
 	self:Log("SPELL_CAST_SUCCESS", "ArcingBoltSuccess", 191976)
 
+	self:Log("SPELL_CAST_SUCCESS", "ExpelLightCast", 192044) -- Tauri: no target and no 192048 debuff in the logs
 	self:Log("SPELL_AURA_APPLIED", "ExpelLight", 192048)
 	self:Log("SPELL_AURA_REMOVED", "ExpelLightRemoved", 192048)
 
@@ -47,68 +61,53 @@ function mod:OnBossEnable()
 	self:Log("SPELL_AURA_APPLIED", "EmpowermentHoly", 192133) -- Mystic Empowerment: Holy, grants Expel Light
 	self:Log("SPELL_AURA_REMOVED", "EmpowermentHolyRemoved", 192133)
 
-	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", nil, "boss1")
-
 	self:Death("Win", 95833)
 end
 
 function mod:OnEngage()
-	local t = GetTime()
-	ShieldCount = 0
-	nextArcingBolt, nextExpelLight = t + 4.8, t + 4.5
-	self:CDBar(192307, 9.5)
-	self:CDBar(200901, 10)
+	thunder, holy, newest = false, false, nil
+	nextSpecial = 200901
+	timers:Reset()
+	timers:Start(191976, 4) -- Arcing Bolt (Thunder is applied at 4s and she casts it at once)
+	timers:Start(200901, 9) -- Eye of the Storm
+	timers:Start(192018, 20) -- Shield of Light (always waits for the first Eye of the Storm)
 end
 
 --------------------------------------------------------------------------------
 -- Event Handlers
 --
 
-function mod:UNIT_SPELLCAST_SUCCEEDED(_, spellName, _, _, _, spellId)
-	if spellId == 192307 and ShieldCount == 0 then
-		self:CDBar(192018, 12.8)
-		self:CDBar(192048, 18.5)
-	elseif spellId == 192307 then
-		self:CDBar(192018, 9.3)
-		self:CDBar(192048, 14.3)
-	end
+local function isBoss(self, args)
+	return self:MobId(args.sourceGUID) == 95833 -- not the trash versions
 end
 
-function mod:ShieldOfLight(args)
-	self:Message(args.spellId, "Important", "Alert")
-	ShieldCount = ShieldCount + 1
+-- move the pending special bar to the special the newest empowerment gives
+local function updateSpecial()
+	local want = newest == "holy" and 192307 or 200901
+	if want ~= nextSpecial then
+		local left = timers:TimeLeft(nextSpecial)
+		if left and left > 0 then
+			timers:Stop(nextSpecial)
+			timers:Start(want, left)
+		end
+		nextSpecial = want
+	end
 end
 
 function mod:EyeOfTheStormOrSanctify(args)
-	if self:MobId(args.sourceGUID) ~= 95833 then
-		-- don't alert for trash version
-		return
-	end
-	
-	local spellId = args.spellId
-	if spellId == 200901 then
-		self:CDBar(192307, 30)
-	elseif spellId == 192307 then
-		self:CDBar(200901, 30)
-	end
+	if not isBoss(self, args) then return end
 	self:Message(args.spellId, "Urgent", "Long")
-	self:CDBar(192018, 17) -- 192018 = Shield of Light. Yes, I checked both EotS and Sanctify.
+	timers:CastStart(args.spellId)
+	timers:Stop(args.spellId == 200901 and 192307 or 200901) -- in case the other one was predicted
+	nextSpecial = newest == "holy" and 192307 or 200901
+	timers:Start(nextSpecial, 30)
+end
 
-	-- adjust Arcing Bolt's and Expel Light's CD bars
-	local t = GetTime()
-	local castTime = args.spellId == 200901 and 13 or 11.5
-	if nextArcingBolt - t < castTime then
-		nextArcingBolt = t + (castTime + 0.3)
-		if self:BarTimeLeft(191976) > 0 then -- make sure there's a bar in the first place (EmpowermentThunderRemoved calls StopBar)
-			self:CDBar(191976, castTime + 0.3)
-		end
-	end
-	if nextExpelLight - t < castTime then
-		nextExpelLight = t + (castTime + 3.8) -- doesn't cast it instantly after Sanctify / EotS
-		if self:BarTimeLeft(192048) > 0 then -- make sure there's a bar in the first place (EmpowermentHolyRemoved calls StopBar)
-			self:CDBar(192048, castTime + 3.8)
-		end
-	end
+function mod:ShieldOfLight(args)
+	if not isBoss(self, args) then return end
+	self:Message(args.spellId, "Important", "Alert")
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 20) -- not seen unblocked: 19.7-26.9, always right after a special
 end
 
 do
@@ -121,14 +120,22 @@ do
 	end
 
 	function mod:ArcingBolt(args)
+		if not isBoss(self, args) then return end
 		self:GetUnitTarget(printTarget, 0.4, args.sourceGUID)
+		timers:CastStart(args.spellId)
+		timers:Start(args.spellId, 11) -- 11.0-11.1 start to start
 	end
 
 	function mod:ArcingBoltSuccess(args)
 		self:SecondaryIcon(191976, nil)
-		nextArcingBolt = GetTime() + 12
-		self:CDBar(args.spellId, 13.3)
 	end
+end
+
+function mod:ExpelLightCast(args)
+	if not isBoss(self, args) then return end
+	self:Message(192048, "Attention", "Alarm")
+	timers:CastStart(192048)
+	-- no repeat bar: cast once per Holy empowerment in the logs (Holy faded 21.9s later)
 end
 
 function mod:ExpelLight(args)
@@ -144,8 +151,6 @@ function mod:ExpelLight(args)
 		self:OpenProximity(args.spellId, 8, args.destName)
 	end
 	self:PrimaryIcon(args.spellId, args.destName)
-	nextExpelLight = GetTime() + 20.7
-	self:CDBar(args.spellId, 20.7)
 end
 
 function mod:ExpelLightRemoved(args)
@@ -158,25 +163,39 @@ function mod:ExpelLightRemoved(args)
 end
 
 function mod:EmpowermentThunder(args)
-	local remaining = nextArcingBolt - GetTime()
-	self:CDBar(191976, remaining > 1 and remaining or 2.6) -- Arcing Bolt
-	if ShieldCount == 0 and self:BarTimeLeft(192307) > 0 and self:BarTimeLeft(200901) > 0 then
-		self:StopBar(192307)
+	if self:MobId(args.destGUID) ~= 95833 then return end
+	thunder, newest = true, "thunder"
+	-- she casts Arcing Bolt as soon as she gets Thunder, unless she is casting
+	local busy = timers.busyUntil - GetTime()
+	if busy > 0 then
+		timers:Start(191976, busy)
 	end
+	updateSpecial()
 end
 
 function mod:EmpowermentThunderRemoved(args)
-	self:StopBar(191976) -- Arcing Bolt
+	if self:MobId(args.destGUID) ~= 95833 then return end
+	thunder = false
+	if newest == "thunder" and holy then
+		newest = "holy"
+	end
+	timers:Stop(191976) -- Arcing Bolt
+	updateSpecial()
 end
 
 function mod:EmpowermentHoly(args)
-	local remaining = nextExpelLight - GetTime()
-	self:CDBar(192048, remaining > 1 and remaining or 2) -- Expel Light
-	if ShieldCount == 0 and self:BarTimeLeft(192307) > 0 and self:BarTimeLeft(200901) > 0 then
-		self:StopBar(200901)
-	end
+	if self:MobId(args.destGUID) ~= 95833 then return end
+	holy, newest = true, "holy"
+	timers:Start(192048, 22) -- Expel Light: 22.2-22.4 after Holy (waited for Sanctify), 27.0 once
+	updateSpecial()
 end
 
 function mod:EmpowermentHolyRemoved(args)
-	self:StopBar(192048) -- Expel Light
+	if self:MobId(args.destGUID) ~= 95833 then return end
+	holy = false
+	if newest == "holy" and thunder then
+		newest = "thunder"
+	end
+	timers:Stop(192048) -- Expel Light
+	updateSpecial()
 end
