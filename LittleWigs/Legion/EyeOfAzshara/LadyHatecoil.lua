@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Lady Hatecoil", 1456, 1490)
 if not mod then return end
 mod:RegisterEnableMob(91789)
@@ -10,6 +11,15 @@ mod.engageId = 1811
 
 local FocusedLightningCount = 0
 local StaticNovaCount = 0
+
+-- Tauri: Monsoon that comes due during Focused Lightning is cast right after it
+-- (pull+134.2, at the end of the 4.2s cast instead of 131.1), see LittleWigs/CastQueue.lua.
+-- Saltsea Globule stays a plain bar: Beckon Storm was never delayed and Monsoon is cast during it.
+local timers = ns.NewCastQueue(mod, {
+	{193597, cast = 4}, -- Static Nova, Tauri: 4.0-4.2 cast
+	{193611, cast = 4}, -- Focused Lightning, Tauri: 4.1-4.2 cast
+	{196610}, -- Monsoon, instant
+})
 
 --------------------------------------------------------------------------------
 -- Localization
@@ -59,11 +69,12 @@ end
 function mod:OnEngage()
 	FocusedLightningCount = 1
 	StaticNovaCount = 1
-	self:CDBar(193597, 10, CL.count:format(self:SpellName(193597), StaticNovaCount)) -- Static Nova
-	self:CDBar(193611, 25, CL.count:format(self:SpellName(193611), FocusedLightningCount))
-	self:CDBar("blob", 21, -12139, L.blob_icon) -- Saltsea Globule
+	timers:Reset()
+	timers:Start(193597, 10, CL.count:format(self:SpellName(193597), StaticNovaCount)) -- Static Nova, Tauri: 9.9
+	timers:Start(193611, 25, CL.count:format(self:SpellName(193611), FocusedLightningCount)) -- Tauri: 24.9
+	self:CDBar("blob", 20, -12139, L.blob_icon) -- Saltsea Globule, Tauri: 20.8 (spawn)
 	if not self:Normal() then
-		self:CDBar(196610, 31) -- Monsoon
+		timers:Start(196610, 30) -- Monsoon, Tauri mythic: 30.0
 	end
 end
 
@@ -74,14 +85,16 @@ end
 function mod:StaticNova(args)
 	self:Message(args.spellId, "Urgent", "Warning", self:GetOption("custom_on_show_helper_messages") and L.land_safe:format(args.spellName))
 	StaticNovaCount = StaticNovaCount + 1
-	self:CDBar(args.spellId, 34, CL.count:format(args.spellName, StaticNovaCount)) -- pull:10.8, 35.2, 34.0 / m pull:10.8, 35.2, 36.4, 37.6, 34.0
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 34, CL.count:format(args.spellName, StaticNovaCount)) -- pull:10.8, 35.2, 34.0 / m pull:10.8, 35.2, 36.4, 37.6, 34.0
 end
 
 function mod:FocusedLightning(args)
 	self:Message(args.spellId, "Attention", "Alert", self:GetOption("custom_on_show_helper_messages") and L.water_safe:format(args.spellName))
 	self:OpenProximity(args.spellId, 5) -- Excess Lightning (193624)
 	FocusedLightningCount = FocusedLightningCount + 1
-	self:CDBar(args.spellId, 35, CL.count:format(args.spellName, FocusedLightningCount)) -- pull:25.4, 36.4, 35.2 / m pull:25.3, 36.4, 36.4, 37.6
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 35, CL.count:format(args.spellName, FocusedLightningCount)) -- pull:25.4, 36.4, 35.2 / m pull:25.3, 36.4, 36.4, 37.6
 end
 
 function mod:FocusedLightningSuccess(args)
@@ -111,13 +124,14 @@ end
 
 function mod:BeckonStorm(args)
 	self:Message("blob", "Important", "Info", CL.spawned:format(self:SpellName(-12139)), L.blob_icon) -- Saltsea Globule
-	self:CDBar("blob", 47, -12139, L.blob_icon) -- Saltsea Globule -- pull:21.3, 47.4 / m pull:21.3, 49.8, 47.4
+	self:CDBar("blob", 50, -12139, L.blob_icon) -- Saltsea Globule -- pull:21.3, 47.4 / m pull:21.3, 49.8, 47.4 / Tauri m pull:20.8, 51.0, 50.0
 end
 
 function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
 	-- Starts by using 196629 then randomly swaps to using 196634 (mythic)
 	if spellId == 196634 or spellId == 196629 then -- Monsoon
 		self:Message(196610, "Positive")
-		self:CDBar(196610, 20)
+		timers:CastStart(196610)
+		timers:Start(196610, 20) -- Tauri: 20.0-20.9, 23.1 after Focused Lightning
 	end
 end
