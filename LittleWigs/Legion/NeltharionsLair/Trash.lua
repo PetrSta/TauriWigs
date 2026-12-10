@@ -16,6 +16,7 @@ mod:RegisterEnableMob(
 	91002, -- Rotdrool Grabber
 	91000, -- Vileshard Hulk
 	102287, -- Emberhusk Dominator
+	113537, -- Emberhusk Dominator
 	91006, -- Rockback Gnasher
 	102232 -- Rockbound Trapper
 )
@@ -36,6 +37,16 @@ local mark = {
 
 local WormCall = 0
 local Bound = 0
+
+-- Bars started when a mob is pulled (first cast after it enters combat).
+-- Keys are npc ids as strings (6th field of the GUID).
+local mobList = {
+	["91000"] = { cdBars = { 193505, 226296 }, cdBarDurations = { 7, 9 } }, -- Vileshard Hulk: Fracture, Piercing Shards
+	["102287"] = { cdBars = { 226406, 201983 }, cdBarDurations = { 3.5, 10.5 } }, -- Emberhusk Dominator: Ember Swipe, Frenzy
+	["113537"] = { cdBars = { 226406, 201983 }, cdBarDurations = { 3.5, 10.5 } }, -- Emberhusk Dominator: Ember Swipe, Frenzy
+	["102232"] = { cdBars = { 193585 }, cdBarDurations = { 9.5 } }, -- Rockbound Trapper: Bound
+}
+local mobListActive = {}
 --------------------------------------------------------------------------------
 -- Localization
 --
@@ -110,11 +121,88 @@ function mod:OnBossEnable()
 	self:Log("SPELL_CAST_SUCCESS", "Metamorphosis", 193803)
 	self:RegisterEvent("LEARNED_SPELL_IN_TAB")
 	self:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+
+	-- Pull detection for the initial bars (see mobList)
+	self:Log("SPELL_DAMAGE", "PullDmg", "*")
+	self:Log("RANGE_DAMAGE", "PullDmg", "*")
+	self:Log("SWING_DAMAGE", "PullDmg", "*")
+	self:Log("SPELL_MISSED", "PullDmg", "*")
+	self:Log("SWING_MISSED", "PullDmg", "*")
+	self:RegisterTargetEvents("CheckPull")
+	self:RegisterEvent("UNIT_COMBAT", "CheckPull")
+	self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", "CheckPull")
+	self:RegisterEvent("UNIT_HEALTH_FREQUENT", "CheckPull")
+	self:Death("PullMobDeath", 91000, 102287, 113537, 102232)
+	self:RegisterEvent("PLAYER_REGEN_ENABLED", "ResetmobListActive")
 end
 
 --------------------------------------------------------------------------------
 -- Event Handlers
 --
+
+-- Pull detection
+local function startPullBars(self, unitid)
+	local mobData = mobList[unitid]
+	if mobData and not mobListActive[unitid] then
+		mobListActive[unitid] = true
+		for i, spellId in ipairs(mobData.cdBars) do
+			self:CDBar(spellId, mobData.cdBarDurations[i])
+		end
+	end
+end
+
+local function stopMobBars(self, mobData)
+	for _, spellId in ipairs(mobData.cdBars) do
+		self:StopBar(spellId)
+		self:StopBar(CL.cast:format(self:SpellName(spellId)))
+	end
+end
+
+function mod:CheckPull(event, unit)
+	if not unit then return end
+	local guid = UnitGUID(unit)
+	if not guid then return end
+	local unitid = select(6, strsplit("-", guid))
+	if not unitid or not mobList[unitid] or mobListActive[unitid] then return end
+	local maxHp = UnitHealthMax(unit)
+	if maxHp > 0 and UnitHealth(unit) / maxHp * 100 > 90 and UnitAffectingCombat(unit) and UnitCanAttack("player", unit) then
+		startPullBars(self, unitid)
+	end
+end
+
+function mod:PullDmg(args)
+	-- MobId() returns 1 for players, so check both ends explicitly
+	local unitid = tostring(self:MobId(args.destGUID))
+	if not mobList[unitid] then
+		unitid = tostring(self:MobId(args.sourceGUID))
+	end
+	startPullBars(self, unitid)
+end
+
+function mod:PullMobDeath(args)
+	local unitid = tostring(args.mobId)
+	local mobData = mobList[unitid]
+	if mobData then
+		stopMobBars(self, mobData)
+		mobListActive[unitid] = false
+	end
+end
+
+function mod:ResetmobListActive()
+	local units = {"player", "party1", "party2", "party3", "party4"}
+	for _, unit in ipairs(units) do
+		if UnitAffectingCombat(unit) then
+			return
+		end
+	end
+	for _, mobData in pairs(mobList) do
+		stopMobBars(self, mobData)
+	end
+	for i = 1, 8 do
+		self:StopBar(CL.count:format(self:SpellName(193585), i))
+	end
+	wipe(mobListActive)
+end
 
 do
 	local prev = nil
@@ -196,10 +284,10 @@ do
 		if t-prev > 13 then
 			prev = t
 			self:Message(args.spellId, "Urgent", "Warning", CL.casting:format(args.spellName))
-			self:CDBar(args.spellId, 15.5)
-			self:CDBar(193505, 13.2)
-			self:CastBar(193505, 29.7)
-			self:CastBar(226296, 31)
+			self:CDBar(args.spellId, 16.5)
+			self:CDBar(193505, 14.5)
+			self:CastBar(193505, 31.5)
+			self:CastBar(226296, 33.5)
 		else
 			self:Message(args.spellId, "Urgent", "Warning", CL.casting:format(args.spellName))
 		end
@@ -214,9 +302,9 @@ do
 			prev = t
 			self:Message(args.spellId, "Important", "Long", CL.casting:format(args.spellName))
 			self:CDBar(226296, 1.3)
-			self:CDBar(193505, 15.5)
+			self:CDBar(193505, 16.5)
 			self:CastBar(226296, 29.7)
-			self:CastBar(193505, 31)
+			self:CastBar(193505, 33.5)
 		else
 			self:Message(args.spellId, "Important", "Long", CL.casting:format(args.spellName))
 		end
@@ -232,8 +320,8 @@ end
 
 -- Emberhusk Dominator
 function mod:EmberSwipe(args)
-	self:CDBar(args.spellId, 9)
-	self:CastBar(226406, 18)
+	self:CDBar(args.spellId, 10)
+	self:CastBar(226406, 20)
 end
 
 -- Rockback Gnasher
@@ -285,7 +373,7 @@ do
 		
 		for i = 1, 8 do
 			if self:BarTimeLeft(CL.count:format(self:SpellName(193585), i)) < 1 then
-				self:Bar(193585, 21.5, CL.count:format(self:SpellName(193585), i))
+				self:Bar(193585, 20, CL.count:format(self:SpellName(193585), i))
 				break
 			end
 		end
