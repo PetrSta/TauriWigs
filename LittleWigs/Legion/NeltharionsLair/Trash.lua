@@ -140,6 +140,42 @@ end
 -- Event Handlers
 --
 
+-- Emberhusk Dominator: Frenzy keeps a strict 19.5s rhythm. If a cast is skipped
+-- (e.g. the mob was CC'd), the next bar is still started on schedule as long as
+-- a Dominator is alive; a real cast re-anchors the timer.
+local FRENZY_CD = 19.5
+local frenzyTimer = nil
+
+local function dominatorActive()
+	return mobListActive["102287"] or mobListActive["113537"]
+end
+
+local function stopFrenzyTimer(self)
+	if frenzyTimer then
+		self:CancelTimer(frenzyTimer)
+		frenzyTimer = nil
+	end
+end
+
+local scheduleFrenzy
+local function startFrenzyBars(self)
+	self:CDBar(201983, FRENZY_CD)
+	self:CastBar(201983, FRENZY_CD * 2)
+	scheduleFrenzy(self, FRENZY_CD)
+end
+
+local function frenzyTick(self)
+	frenzyTimer = nil
+	if dominatorActive() then
+		startFrenzyBars(self)
+	end
+end
+
+scheduleFrenzy = function(self, delay)
+	stopFrenzyTimer(self)
+	frenzyTimer = self:ScheduleTimer(frenzyTick, delay, self)
+end
+
 -- Pull detection
 local function startPullBars(self, unitid)
 	local mobData = mobList[unitid]
@@ -147,6 +183,9 @@ local function startPullBars(self, unitid)
 		mobListActive[unitid] = true
 		for i, spellId in ipairs(mobData.cdBars) do
 			self:CDBar(spellId, mobData.cdBarDurations[i])
+			if spellId == 201983 then
+				scheduleFrenzy(self, mobData.cdBarDurations[i])
+			end
 		end
 	end
 end
@@ -185,6 +224,9 @@ function mod:PullMobDeath(args)
 	if mobData then
 		stopMobBars(self, mobData)
 		mobListActive[unitid] = false
+		if not dominatorActive() then
+			stopFrenzyTimer(self)
+		end
 	end
 end
 
@@ -202,6 +244,7 @@ function mod:ResetmobListActive()
 		self:StopBar(CL.count:format(self:SpellName(193585), i))
 	end
 	wipe(mobListActive)
+	stopFrenzyTimer(self)
 end
 
 do
@@ -314,8 +357,7 @@ end
 -- Emberhusk Dominator
 function mod:Frenzy(args)
 	self:Message(args.spellId, "Urgent", "Bam", CL.casting:format(args.spellName))
-	self:CDBar(args.spellId, 19.5)
-	self:CastBar(201983, 39)
+	startFrenzyBars(self)
 end
 
 -- Emberhusk Dominator
