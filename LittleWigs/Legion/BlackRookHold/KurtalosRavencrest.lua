@@ -15,6 +15,7 @@ mod:RegisterEnableMob(98965,98970)
 local shadowBoltCount = 1
 local unerringShearCount = 1
 local mobCollector = {}
+local nextGuiseTime = 0
 
 --------------------------------------------------------------------------------
 -- Localization
@@ -39,7 +40,7 @@ function mod:GetOptions()
 		199193, -- Dreadlords Guise
 		{202019, "FLASH"}, -- Shadow Bolt Volley
 		199143, -- Cloud of Hypnosis
-		}, {
+	}, {
 		[198635] = -12502, -- Stage One: Lord of the Keep
 		[201733] = -12509, -- Stage Two: Vengeance of the Ancients
 	}
@@ -69,9 +70,33 @@ end
 function mod:OnEngage()
 	shadowBoltCount = 1
 	unerringShearCount = 1
+	nextGuiseTime = 0
 	self:CDBar(198635, 5.5, CL.count:format(self:SpellName(198635), unerringShearCount)) -- Tauri: 5.5, 5.6, 5.6
 	self:CDBar(198641, 12.9) -- Whirling Blade, Tauri: 13.0, 13.0, 13.0
 	self:CDBar(198820, 10) -- Dark Blast, Tauri: 10.6, 10.1, 10.6
+end
+
+--------------------------------------------------------------------------------
+-- Helpers
+--
+
+local function shouldStartAbilityBar(duration)
+	if nextGuiseTime > 0 and (GetTime() + duration) >= nextGuiseTime then
+		return false
+	end
+	return true
+end
+
+function mod:TrimBarsBeforeGuise()
+	if nextGuiseTime <= 0 then return end
+	local now = GetTime()
+	local spells = {202019, 199143, 201733}
+	for _, spellId in ipairs(spells) do
+		local remaining = self:BarTimeLeft(spellId)
+		if remaining and remaining > 0 and (now + remaining) >= nextGuiseTime then
+			self:StopBar(spellId)
+		end
+	end
 end
 
 --------------------------------------------------------------------------------
@@ -150,11 +175,14 @@ function mod:ShadowBoltValley(args)
 	else
 		self:Message(args.spellId, "Attention", "Info", CL.incoming:format(args.spellName))
 	end
-	self:Bar(args.spellId, 8.5)
+	if shouldStartAbilityBar(8.5) then
+		self:Bar(args.spellId, 8.5)
+	end
 	shadowBoltCount = shadowBoltCount + 1
 end
 
 function mod:DreadlordsGuise(args)
+	nextGuiseTime = 0
 	self:StopBar(201733) -- Stinging Swarm
 	self:StopBar(198641) -- Whirling Blade
 	self:StopBar(202019) -- Shadow Bolt Volley
@@ -164,6 +192,8 @@ function mod:DreadlordsGuise(args)
 		-- Tauri, cast start to buff removed: 25.0, 25.3, 25.2, 25.0, 24.9 (19 on retail)
 		self:CastBar(199193, 24.9)
 		self:Bar(199193, 84) -- Tauri: 84.1
+		nextGuiseTime = GetTime() + 84
+		self:TrimBarsBeforeGuise()
 		-- The abilities keep their bars through Guile, pushed back to after it: they come at fixed
 		-- times after the Guile buff fades (corrected then in DreadlordsGuiseRemoved).
 		-- Tauri, from Guile cast start: Volley 25.1, 25.4, 25.3, 25.1, 25.0; Cloud 28.2, 28.1; Swarm 35.9, 35.7
@@ -184,7 +214,10 @@ function mod:DreadlordsGuiseRemoved(args)
 end
 
 function mod:CloudOfHypnosis(args)
-	self:Bar(args.spellId, 28.7) -- Tauri (cast start): 28.8, 28.8
+	local duration = 28.7 -- Tauri (cast start): 28.8, 28.8
+	if shouldStartAbilityBar(duration) then
+		self:Bar(args.spellId, duration)
+	end
 end
 
 do
@@ -202,7 +235,10 @@ do
 	end
 	function mod:StingingSwarm(args)
 		self:StopBar(198820) -- Dark Blast
-		self:CDBar(args.spellId, 17) -- Tauri: 17.1, 17.1, 17.2
+		local duration = 17 -- Tauri: 17.1, 17.1, 17.2
+		if shouldStartAbilityBar(duration) then
+			self:CDBar(args.spellId, duration)
+		end
 		self:GetUnitTarget(printTarget, 0.3, args.sourceGUID)
 	end
 end
@@ -237,8 +273,16 @@ function mod:KurtalosDeath()
 	self:StopBar(198641) -- Whirling Blade
 	self:StopBar(CL.count:format(self:SpellName(198635), unerringShearCount)) -- Unerring Shear
 	-- Tauri, from Kur'talos death: Volley 17.7, 17.8, 17.7; Swarm 23.6, 23.6, 23.6; Cloud (cast start) 28.7, 28.5, 28.5; Guile 38.8, 38.8, 38.8
-	self:Bar(202019, 17.7) -- Shadow Bolt Volley
-	self:CDBar(201733, 23.5) -- Stinging Swarm
-	self:CDBar(199143, 28.4) -- Cloud of Hypnosis
 	self:Bar(199193, 38.7) -- Dreadlord's Guile
+	nextGuiseTime = GetTime() + 38.7
+	if shouldStartAbilityBar(17.7) then
+		self:Bar(202019, 17.7) -- Shadow Bolt Volley
+	end
+	if shouldStartAbilityBar(23.5) then
+		self:CDBar(201733, 23.5) -- Stinging Swarm
+	end
+	if shouldStartAbilityBar(28.4) then
+		self:CDBar(199143, 28.4) -- Cloud of Hypnosis
+	end
+	self:TrimBarsBeforeGuise()
 end
