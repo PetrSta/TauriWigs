@@ -67,6 +67,7 @@ if L then
 
 	L.warmup_text = "Cordana Felsong Active"
 	L.warmup_trigger = "I have what I was after. But I stayed just so that I could put an end to you... once and for all!"
+	L.warmup_trigger_tauri = "I already have the Sargerite Keystone. But I stayed just so that I could put an end to you... once and for all."
 	L.warmup_trigger_2 = "And now you fools have fallen into my trap. Let's see how you fare in the dark."
 	L.warmup_trigger_3 = "How utterly predictable! I knew that you would come."
 end
@@ -200,6 +201,8 @@ end
 function mod:Warmup(event, msg)
 	if msg == L.warmup_trigger then
 		self:Bar("warmup", 17.87, L.warmup_text, "achievement_dungeon_vaultofthewardens")
+	elseif msg == L.warmup_trigger_tauri then -- the first line has another text on Tauri
+		self:Bar("warmup", 18.5, L.warmup_text, "achievement_dungeon_vaultofthewardens") -- Tauri: 18.8
 	elseif msg == L.warmup_trigger_2 then
 		self:UnregisterEvent(event)
 		self:Bar("warmup", 6, L.warmup_text, "achievement_dungeon_vaultofthewardens")

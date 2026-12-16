@@ -56,7 +56,7 @@ function mod:OnBossEnable()
 	self:RegisterUnitEvent("UNIT_SPELLCAST_START", nil, "boss1") -- Tauri: Hatred has no SPELL_CAST_START
 	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", nil, "boss1")
 	self:Log("SPELL_CAST_START", "DarkstrikesCast", 191941, 204151)
-	self:Log("SPELL_AURA_APPLIED", "DarkstrikesApplied", 191941)
+	self:Log("SPELL_AURA_APPLIED", "DarkstrikesApplied", 191941, 204151) -- 204151 in Vengeance form
 	self:Log("SPELL_AURA_APPLIED", "Vengeance", 202740)
 	self:Log("SPELL_AURA_APPLIED", "Havoc", 192504)
 	self:Log("SPELL_AURA_APPLIED", "FuriousFlamesApplied", 191853)
@@ -98,8 +98,8 @@ function mod:DarkstrikesCast(args)
 end
 
 function mod:DarkstrikesApplied(args)
-	self:TargetMessage(args.spellId, args.destName, "Urgent")
-	self:Bar(args.spellId, 10, CL.onboss:format(args.spellName))
+	self:TargetMessage(191941, args.destName, "Urgent")
+	self:Bar(191941, 10, CL.onboss:format(args.spellName))
 end
 
 function mod:FelMortar(args)
