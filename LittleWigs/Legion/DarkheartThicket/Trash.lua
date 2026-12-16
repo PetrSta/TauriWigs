@@ -45,18 +45,19 @@ local pullTimers = {
 }
 
 -- Tauri: {cooldown, longest time the cast can come after the bar ended}
+-- A table = cooldown after the mob's nth cast, `loop` after that: these vary with no other cast to explain it
 local cooldowns = {
-	[200684] = {11.2, 4}, -- Nightmare Toxin (11.2-14.9)
+	[200684] = {{12.4, 11.3, 12.8, 14.8, 13.7, 11.2, loop = 11.2}, 4}, -- Nightmare Toxin
 	[225484] = {15.9, 2}, -- Grievous Rip (15.9-16.4)
 	[200580] = {24, 2}, -- Maddening Roar (24.0-24.1)
 	[218755] = {30, 2}, -- Spew Corruption (30.0-30.1)
 	[198904] = {20, 2}, -- Poison Spear (20.0-20.2)
-	[198916] = {15, 3.5}, -- Vile Burst (15.1-18.1)
+	[198916] = {{15.1, 16.7, 16.1, 16.4, 18, 16.4, loop = 16.1}, 2.5}, -- Vile Burst
 	[204243] = {18, 2}, -- Tormenting Eye (18.0-18.1)
-	[201399] = {20, 2.5}, -- Dread Inferno (20.0-21.4)
+	[201399] = {20, 2.5}, -- Dread Inferno (20.0-20.2, later when a Firebolt is in progress)
 }
 
-local mobBars = {} -- [GUID] = {[key] = {text, due, missed, timer}}, exists from the pull until we leave combat
+local mobBars = {} -- [GUID] = {[key] = {text, due, count, missed, timer}}, exists from the pull until we leave combat
 
 --------------------------------------------------------------------------------
 -- Localization
@@ -142,7 +143,7 @@ function mod:OnBossEnable()
 	self:Log("SPELL_DAMAGE", "PullDamage", "*")
 	self:Log("SPELL_MISSED", "PullDamage", "*")
 	self:Log("SPELL_PERIODIC_DAMAGE", "PullDamage", "*")
-	self:Log("SPELL_CAST_START", "PullCast", 198723, 201411) -- Throw Spear (Rotheart Dryad), Firebolt (Dreadfire Imp)
+	self:Log("SPELL_CAST_START", "PullCast", 198723) -- Throw Spear (Rotheart Dryad)
 	self:Death("MobDied", 101679, 95772, 95779, 99358, 99359, 101991, 100527)
 
 	--[[ Dreadsoul Ruiner ]]--
@@ -150,6 +151,7 @@ function mod:OnBossEnable()
 
 	--[[ Dreadfire Imp ]]--
 	self:Log("SPELL_CAST_START", "DreadInferno", 201399)
+	self:Log("SPELL_CAST_START", "Firebolt", 201411)
 
 	--[[ Nightmare Dweller ]]--
 	self:Log("SPELL_CAST_SUCCESS", "TormentingEye", 204243)
@@ -243,7 +245,13 @@ do
 		return free or CL.count:format(spell, 1)
 	end
 
-	function mod:MobBar(key, guid, length, missed)
+	local function getCooldown(key, count)
+		local cd = cooldowns[key][1]
+		return type(cd) == "table" and (cd[count] or cd.loop) or cd
+	end
+
+	-- count = casts of this mob so far (lost ones included), missed = casts lost in a row
+	function mod:MobBar(key, guid, length, count, missed)
 		if not mobBars[guid] then mobBars[guid] = {} end
 		local old = removeBar(self, guid, key)
 		local due = GetTime() + length
@@ -254,6 +262,7 @@ do
 		mobBars[guid][key] = {
 			text = text,
 			due = due,
+			count = count or 0,
 			missed = missed or 0,
 			timer = self:ScheduleTimer("MobCastMissed", length + cooldowns[key][2], guid, key),
 		}
@@ -268,14 +277,26 @@ do
 		local bar = mobBars[guid] and mobBars[guid][key]
 		if not bar then return end
 		if bar.missed < 3 then
-			self:MobBar(key, guid, bar.due + cooldowns[key][1] - GetTime(), bar.missed + 1)
+			local count = bar.count + 1
+			self:MobBar(key, guid, bar.due + getCooldown(key, count) - GetTime(), count, bar.missed + 1)
 		else -- probably not fighting anymore
 			removeBar(self, guid, key)
 		end
 	end
 
 	function mod:MobCast(key, guid)
-		self:MobBar(key, guid, cooldowns[key][1])
+		local bar = mobBars[guid] and mobBars[guid][key]
+		local count = (bar and bar.count or 0) + 1
+		self:MobBar(key, guid, getCooldown(key, count), count)
+	end
+
+	-- The mob started another cast: an ability that comes due during it is cast right after it
+	function mod:DelayMobBar(key, guid, castTime)
+		local bar = mobBars[guid] and mobBars[guid][key]
+		local left = bar and bar.due - GetTime()
+		if left and left > 0 and left < castTime then
+			self:MobBar(key, guid, castTime, bar.count, bar.missed)
+		end
 	end
 
 	function mod:CheckPull(guid)
@@ -378,6 +399,12 @@ do
 			self:Message(args.spellId, "Urgent", "Warning", CL.casting:format(args.spellName))
 		end
 	end
+end
+
+-- Dreadfire Imp
+function mod:Firebolt(args)
+	self:CheckPull(args.sourceGUID)
+	self:DelayMobBar(201399, args.sourceGUID, 1.5) -- Dread Inferno
 end
 
 function mod:DreadInferno(args)

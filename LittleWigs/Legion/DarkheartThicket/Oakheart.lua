@@ -12,7 +12,6 @@ mod.engageId = 1837
 -- Locals
 --
 
-local gripCount = 0
 local earthCount = 0
 local breathCount = 0
 
@@ -49,7 +48,6 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	gripCount = 0
 	earthCount = 0
 	breathCount = 0
 	timers:Reset()
@@ -86,9 +84,9 @@ do
 end
 
 function mod:CrushingGripStart(args)
-	gripCount = gripCount + 1
 	timers:CastStart(args.spellId)
-	timers:Start(args.spellId, gripCount == 1 and 31 or 33.9) -- corrected by the next Nightmare Breath
+	local breathLeft = timers:TimeLeft(204667) -- Nightmare Breath, the next Grip follows it
+	timers:Start(args.spellId, breathLeft and breathLeft > 0 and breathLeft + 8.6 or 31)
 end
 
 function mod:StranglingRoots(args)
