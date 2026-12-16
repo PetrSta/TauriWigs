@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Oakheart", 1466, 1655)
 if not mod then return end
 mod:RegisterEnableMob(103344)
@@ -11,7 +12,18 @@ mod.engageId = 1837
 -- Locals
 --
 
-local GripCount = 0
+local gripCount = 0
+local earthCount = 0
+local breathCount = 0
+
+-- Tauri: Shattered Earth -> Nightmare Breath (6.6s later) -> Crushing Grip (8.6s later) is a fixed
+-- chain every 35s, Strangling Roots comes every 24s; Roots and Grip hold each other back
+local timers = ns.NewCastQueue(mod, {
+	{204574, cast = 2}, -- Strangling Roots
+	{204666, cast = 1.6}, -- Shattered Earth
+	{204667, cast = 1.6}, -- Nightmare Breath
+	{204611, cast = 6}, -- Crushing Grip
+})
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -37,11 +49,14 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	GripCount = 0
-	self:CDBar(204646, 29) -- Crushing Grip
-	self:CDBar(204574, 14.2) -- Strangling Roots
-	self:CDBar(204667, 20) -- Nightmare Breath
-	self:CDBar(204666, 6.4) -- Shattered Earth
+	gripCount = 0
+	earthCount = 0
+	breathCount = 0
+	timers:Reset()
+	timers:Start(204666, 6.8) -- Shattered Earth
+	timers:Start(204574, 11.9) -- Strangling Roots
+	timers:Start(204667, 22.9) -- Nightmare Breath
+	timers:Start(204611, 31.5) -- Crushing Grip
 end
 
 --------------------------------------------------------------------------------
@@ -71,57 +86,31 @@ do
 end
 
 function mod:CrushingGripStart(args)
-	self:CDBar(args.spellId, 31) -- hc pull:28.0, 27.9, 34.0 / m pull:30.1, 32.8, 34.0
-	if GripCount == 0 then
-		self:CDBar(204574, 6.7)
-		self:CDBar(204666, 12.72) -- Shattered Earth
-		self:CDBar(204667, 17.52) -- Nightmare Breath
-		self:CDBar(args.spellId, 29.7)
-		GripCount = GripCount + 1
-	elseif GripCount == 1 then
-		self:CDBar(204574, 6.7)
-		self:CDBar(204666, 24.86) -- Shattered Earth
-		self:CDBar(204667, 12.70) -- Nightmare Breath
-		self:CDBar(args.spellId, 30)
-		GripCount = GripCount + 1
-	elseif GripCount == 2 then
-		self:CDBar(204574, 6.7)
-		self:CDBar(204666, 29.17) -- Shattered Earth
-		self:CDBar(204667, 13.36) -- Nightmare Breath
-		self:CDBar(args.spellId, 33.5)
-		GripCount = GripCount + 1
-	elseif GripCount == 3 then
-		self:CDBar(204574, 6.7)
-		self:CDBar(204666, 29.17) -- Shattered Earth
-		self:CDBar(204667, 12.7) -- Nightmare Breath
-		self:CDBar(args.spellId, 33.5)
-	end
+	gripCount = gripCount + 1
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, gripCount == 1 and 31 or 33.9) -- corrected by the next Nightmare Breath
 end
 
 function mod:StranglingRoots(args)
 	self:Message(args.spellId, "Attention")
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 24)
 end
 
 function mod:NightmareBreath(args)
 	self:Message(args.spellId, "Important", "Info")
-	if GripCount == 2 then
-		self:CDBar(204666, 8.5)
-	end
-	self:CDBar(args.spellId, 27) -- hc pull:18.6, 26.7, 32.8 / m pull:19.5, 32.8, 26.7, 33.5
+	breathCount = breathCount + 1
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, breathCount == 1 and 31 or 35)
+	timers:Start(204611, 8.6) -- Crushing Grip
 end
 
 function mod:ShatteredEarth(args)
 	self:Message(args.spellId, "Important", "Alarm")
-	CrushingGripTimeLeft = self:BarTimeLeft(204646)
-	if GripCount == 0 then
-		self:CDBar(args.spellId, 38.7) -- m pull: 7.3, 50.9, 51.1
-	elseif GripCount == 1 then
-		self:CDBar(204667, 4.8) -- Nightmare Breath
-		self:CDBar(args.spellId, 38) -- m pull: 7.3, 50.9, 51.1
-	elseif GripCount == 3 or (GripCount == 2 and CrushingGripTimeLeft < 5) then
-		self:CDBar(204646, 4.5) -- Crushing Grip
-		self:CDBar(args.spellId, 38) -- m pull: 7.3, 50.9, 51.1
-	else
-		self:CDBar(args.spellId, 38) -- m pull: 7.3, 50.9, 51.1
+	earthCount = earthCount + 1
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, earthCount == 1 and 40.3 or 35)
+	if earthCount > 1 then
+		timers:Start(204667, 6.6) -- Nightmare Breath
 	end
 end

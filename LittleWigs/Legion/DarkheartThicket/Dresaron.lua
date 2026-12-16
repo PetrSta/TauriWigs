@@ -3,14 +3,19 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Dresaron", 1466, 1656)
 if not mod then return end
 mod:RegisterEnableMob(99200)
 mod.engageId = 1838 -- START fires prior to engaging the boss
 
-local first = true
-local PhaseCount = 0
-local BreathCount = 0
+-- cast = time until the next ability can start: Down Draft is a 1.2s cast + 8s channel,
+-- Breath of Corruption a 2s cast + 2s breath
+local timers = ns.NewCastQueue(mod, {
+	{199389, cast = 1.1}, -- Earthshaking Roar (goes before a Breath that is ready as well)
+	{199345, cast = 9.2}, -- Down Draft
+	{191325, cast = 4.1}, -- Breath of Corruption
+})
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -42,12 +47,10 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	PhaseCount = 0
-	BreathCount = 1
-	first = true
-	self:CDBar(199389, 19.7) -- Earthshaking Roar
-	self:CDBar(199345, 19.7) -- Down Draft
-	self:CDBar(191325, 13.3) -- Breath of Corruption
+	timers:Reset()
+	timers:Start(191325, 13.8) -- Breath of Corruption
+	timers:Start(199389, 20.9) -- Earthshaking Roar
+	timers:Start(199345, 24.8) -- Down Draft
 end
 
 --------------------------------------------------------------------------------
@@ -56,38 +59,13 @@ end
 
 
 function mod:EarthshakingRoar(args)
-	if PhaseCount == 0 then
-		PhaseCount = 2
-		self:CDBar(199345, 3.7) -- Down Draft
-		self:CDBar(191325, 15) -- Breath of Corruption
-		self:CDBar(199389, 22.5) -- Earthshaking Roar
-	elseif PhaseCount == 1 then
-		self:CDBar(199389, 34) -- Earthshaking Roar
-	elseif PhaseCount == 3 then
-		self:CDBar(199389, 30) -- Earthshaking Roar
-	end
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 25)
 end
 
 function mod:DownDraft(args)
-	if PhaseCount == 0 then
-		self:CDBar(199389, 11.5) -- Earthshaking Roar
-		self:CDBar(191325, 15) -- Breath of Corruption
-		self:CDBar(args.spellId, 34) -- Down Draft
-		PhaseCount = 1
-	elseif PhaseCount == 1 then
-		self:CDBar(199389, 11.5) -- Earthshaking Roar
-		self:CDBar(191325, 15) -- Breath of Corruption
-		self:CDBar(args.spellId, 34) -- Down Draft
-	elseif PhaseCount == 2 then
-		self:CDBar(args.spellId, 30) -- Down Draft
-		self:CDBar(191325, 12) -- Breath of Corruption
-		self:CDBar(199389, 18.5) -- Earthshaking Roar
-		PhaseCount = 3
-	elseif PhaseCount == 3 then
-		self:CDBar(args.spellId, 30) -- Down Draft
-		self:CDBar(191325, 12) -- Breath of Corruption
-		self:CDBar(199389, 17) -- Earthshaking Roar
-	end
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 30)
 	self:Message(args.spellId, "Important", "Warning")
 end
 
@@ -105,21 +83,10 @@ do
 end
 
 function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
-	if spellId == 199332 and PhaseCount == 0 then
+	if spellId == 199332 then -- Breath of Corruption
 		self:Message(191325, "Attention", "Info")
-		BreathCount = BreathCount + 1
-	elseif spellId == 199332 and PhaseCount == 1 then
-		self:Bar(191325, BreathCount % 2 == 0 and 13 or 20)
-		self:Message(191325, "Attention", "Info")
-		BreathCount = BreathCount + 1
-	elseif spellId == 199332 and PhaseCount == 2 then -- Breath of Corruption
-		self:Bar(191325, BreathCount % 2 == 0 and 13 or 18)
-		self:Message(191325, "Attention", "Info")
-		BreathCount = BreathCount + 1
-	elseif spellId == 199332 and PhaseCount == 3 then
-		self:Bar(191325, BreathCount % 2 == 0 and 13 or 18)
-		self:Message(191325, "Attention", "Info")
-		BreathCount = BreathCount + 1
+		timers:CastStart(191325)
+		timers:Start(191325, 14)
 	end
 end
 

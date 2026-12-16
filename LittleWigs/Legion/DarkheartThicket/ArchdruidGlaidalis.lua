@@ -10,14 +10,6 @@ mod.engageId = 1836
 mod.respawnTime = 15
 
 --------------------------------------------------------------------------------
--- Locals
---
-
-local RampageCount = 1
-local GrievousCount = 1
-local GRIEVOUS_LEAP_SPELL_NAME = "Grievous Leap"
-
---------------------------------------------------------------------------------
 -- Initialization
 --
 
@@ -43,11 +35,9 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	RampageCount = 1
-	GrievousCount = 1
-	self:CDBar(198379, 13.5) -- Primal Rampage
-	self:CDBar(196376, 5.1) -- Grievous Tear
-	self:CDBar(198408, 25) -- Nightfall
+	self:CDBar(198379, 13.8) -- Primal Rampage
+	self:CDBar(196376, 5.9) -- Grievous Tear
+	self:CDBar(198408, 24.8) -- Nightfall
 end
 
 --------------------------------------------------------------------------------
@@ -57,49 +47,19 @@ do
 	local prev = 0
 	function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
 		local t = GetTime()
-		if spellId == 196346 then
-			self:Bar(196376, GrievousCount % 2 == 0 and 13.3 or 15.3)
-			if GrievousCount == 1 then
-				self:CDBar(196376, 14.1)
-			end
-			GrievousCount = GrievousCount + 1
+		if spellId == 196346 then -- Grievous Leap
+			self:CDBar(196376, 14) -- Tauri: 14.0-14.1
 		elseif (spellId == 198432 or spellId == 198400) and t-prev > 2 then
 			prev = t
-			self:CDBar(198408, 30)
+			self:CDBar(198408, 27.9) -- Tauri: 27.9-28.1
 			self:Message(198408, "Urgent", "Alarm")
 		end
 	end
 end
 
 function mod:PrimalRampage(args)
-	if RampageCount == 1 then
-		self:CDBar(198408, 12) -- Nightfall
-	elseif RampageCount == 2 then
-		self:CDBar(198408, 12.5) -- Nightfall
-	elseif RampageCount == 3 then
-		self:CDBar(198408, 14) -- Nightfall
-	elseif RampageCount == 4 then
-		self:CDBar(198408, 15) -- Nightfall
-	elseif RampageCount == 5 then
-		self:CDBar(198408, 16.5) -- Nightfall
-	elseif RampageCount == 6 then
-		self:CDBar(198408, 18.5) -- Nightfall
-	elseif RampageCount == 7 then
-		self:CDBar(198408, 25) -- Nightfall
-	elseif RampageCount == 8 then
-		self:CDBar(198408, 26) -- Nightfall
-	elseif RampageCount == 9 then
-		self:CDBar(198408, 28.5) -- Nightfall
-	elseif RampageCount == 10 then
-		self:CDBar(198408, 35) -- Nightfall
-	elseif RampageCount == 11 then
-		self:CDBar(198408, 6) -- Nightfall
-		self:CDBar(196376, 7) -- Grievous Tear
-		RampageCount = 1
-	end
 	self:Message(args.spellId, "Important", "Warning")
-	self:CDBar(args.spellId, 28.7) -- pull:12.7, 30.3 / m pull:12.6, 31.6, 29.9, 27.9
-	RampageCount = RampageCount + 1
+	self:CDBar(args.spellId, 27.9) -- Tauri: 28.0-28.1
 end
 
 do
