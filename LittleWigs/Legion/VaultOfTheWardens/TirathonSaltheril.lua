@@ -2,6 +2,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Tirathon Saltheril", 1493, 1467)
 if not mod then return end
 mod:RegisterEnableMob(95885, 99013, 98177) -- Tirathon, Drelanim
@@ -20,7 +21,15 @@ end
 -- Locals
 --
 
-local FelMortarCount = 0
+-- Tauri: in Havoc form every Darkstrikes came 1.5s after the Hatred beam ended, so a late Hatred
+-- should push it back, see LittleWigs/CastQueue.lua
+local timers = ns.NewCastQueue(mod, {
+	{191765, cast = 0.2}, -- Swoop, Tauri: Furious Blast 0.3-0.4 after it
+	{191823, cast = 4.5}, -- Furious Blast, Tauri: Hatred 4.6-4.8 after its start
+	{190830, cast = 13.6}, -- Hatred, 2.1 cast + 10s beam, Tauri: Darkstrikes 13.7 after its start
+	{202913, cast = 2.1}, -- Fel Mortar
+	{191941, cast = 2.1}, -- Darkstrikes
+})
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -44,6 +53,7 @@ end
 
 function mod:OnBossEnable()
 	self:RegisterEvent("CHAT_MSG_MONSTER_YELL", "Warmup")
+	self:RegisterUnitEvent("UNIT_SPELLCAST_START", nil, "boss1") -- Tauri: Hatred has no SPELL_CAST_START
 	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", nil, "boss1")
 	self:Log("SPELL_CAST_START", "DarkstrikesCast", 191941, 204151)
 	self:Log("SPELL_AURA_APPLIED", "DarkstrikesApplied", 191941)
@@ -55,10 +65,9 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	self:CDBar(191941, 5.2) -- Darkstrikes
-	self:CDBar(202913, 14) -- Fel Mortar
-	self:CDBar(191765, 12.9) -- Swoop
-	FelMortarCount = 0
+	timers:Reset()
+	timers:Start(191941, 5) -- Darkstrikes, Tauri: 5.0
+	timers:Start(202913, 15) -- Fel Mortar, Tauri: 15.1
 end
 
 function mod:VerifyEnable(_, mobId)
@@ -84,7 +93,8 @@ end
 
 function mod:DarkstrikesCast(args)
 	self:Message(191941, "Important", self:Tank() and "Alarm", CL.casting:format(args.spellName))
-	self:CDBar(191941, 31)
+	timers:CastStart(191941)
+	timers:Start(191941, 30) -- Tauri: 30.0-30.2
 end
 
 function mod:DarkstrikesApplied(args)
@@ -94,33 +104,42 @@ end
 
 function mod:FelMortar(args)
 	self:Message(args.spellId, "Personal", "Alert")
-	if FelMortarCount == 1 then
-		self:CDBar(202913, 16)
-	end
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 15) -- Tauri: 15.0-15.2
 end
 
 function mod:Havoc(args)
 	self:Message(args.spellId, "Neutral", "Info")
-	self:CDBar(191941, 24) -- Darkstrikes
-	self:CDBar(190830, 14.5) -- Hatred
+	timers:Pause() -- cooldowns reset, no Fel Mortar in this form
+	timers:Start(191765, 9) -- Swoop, Tauri: 9.0
+	timers:Start(191823, 9.3) -- Furious Blast, Tauri: 9.4
+	timers:Start(190830, 13.9) -- Hatred, Tauri: 14.0
+	timers:Start(191941, 27.6) -- Darkstrikes, Tauri: 27.7
 end
 
-function mod:UNIT_SPELLCAST_SUCCEEDED(_, spellName, _, _, _, spellId)
+function mod:UNIT_SPELLCAST_START(_, _, _, _, _, spellId)
+	if spellId == 190830 then -- Hatred
+		timers:CastStart(spellId)
+		timers:Start(spellId, 30) -- Tauri: 29.9-30.1
+	end
+end
+
+function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, spellName, _, _, spellId)
 	if spellId == 190830 then -- Hatred
 		self:Message(spellId, "Attention", "Warning")
 		self:Bar(spellId, 10, CL.cast:format(spellName))
-		self:CDBar(191765, 17.5)
-		self:CDBar(spellId, 30)
-	elseif spellId == 191765 then
+	elseif spellId == 191765 then -- Swoop
+		timers:CastStart(spellId)
+		timers:Start(spellId, 30) -- Tauri: 30.0-30.1
 		self:Message(spellId, "Attention", "Warning")
 	end
 end
 
 function mod:Vengeance(args)
 	self:Message(args.spellId, "Neutral", "Info")
-	self:CDBar(191941, 25)
-	self:CDBar(202913, 15)
-	FelMortarCount = 1
+	timers:Pause() -- cooldowns reset, no Swoop, Furious Blast or Hatred in this form
+	timers:Start(191941, 3.9) -- Darkstrikes, Tauri: 4.0
+	timers:Start(202913, 8.8) -- Fel Mortar, Tauri: 8.9
 end
 
 function mod:FuriousFlamesApplied(args)
@@ -131,5 +150,6 @@ end
 
 function mod:FuriousBlast(args)
 	self:Message(args.spellId, "Urgent", "Alarm", CL.casting:format(args.spellName))
-	self:CDBar(191823, 30)
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 30) -- Tauri: 30.0-30.1
 end
