@@ -15,13 +15,14 @@ mod.engageId = 1805
 
 -- Tauri: Bloodletting Sweep waits for Horn of Valor / Dancing Blade when it comes
 -- due during them (cast right after their cast ends), so they share a cast queue.
+-- A Dancing Blade due during a Sweep is not delayed but lost (see BloodlettingSweep).
 local timers = ns.NewCastQueue(mod, {
 	{191284, cast = 1.35}, -- Horn of Valor
-	{193235, cast = 1.8}, -- Dancing Blade
+	{193235, cast = 1.8, unblocked = true}, -- Dancing Blade
 	{193092, cast = 1.15}, -- Bloodletting Sweep
 })
 
-local bladeCount = 1
+local hornTime = 0 -- last Horn of Valor (expected first one before that)
 local breathStarts = 0 -- Storm Breath casts started since the last Horn of Valor
 local StormBreathCount = 0
 
@@ -52,7 +53,7 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	bladeCount = 1
+	hornTime = GetTime() + 9.8
 	breathStarts = 0
 	StormBreathCount = 0
 	timers:Reset()
@@ -82,6 +83,19 @@ function mod:StormBreathSucess(args)
 	end
 end
 
+-- Tauri: 26.3-26.4 and 36.3-36.5 after each Horn of Valor (every 42s), also after a lost cast
+local bladeTimes = {26.2, 36.3, 68.2}
+local function startBladeBar()
+	local sinceHorn = GetTime() - hornTime
+	for i = 1, #bladeTimes do
+		local left = bladeTimes[i] - sinceHorn
+		if left > 5 then -- skips the one being cast or lost now
+			timers:Start(193235, left)
+			return
+		end
+	end
+end
+
 do	
 	local prev = 0
 	local function printTarget(self, name, guid)
@@ -99,10 +113,7 @@ do
 
 	function mod:DancingBlade(args)
 		timers:CastStart(args.spellId)
-		-- Tauri: pull:5.0, 31.2, then 10.1, 32.0 repeating (a pair every 42s, locked to Horn of Valor)
-		local cd = bladeCount % 2 == 0 and 10 or bladeCount == 1 and 31.1 or 31.9
-		timers:Start(args.spellId, cd)
-		bladeCount = bladeCount + 1
+		startBladeBar()
 		self:GetBossTarget(printTarget, 0.4, args.sourceGUID)
 	end
 		
@@ -115,6 +126,10 @@ function mod:HornOfValor(args)
 	self:Message(args.spellId, "Important", "Long", CL.casting:format(args.spellName))
 	timers:CastStart(args.spellId)
 	timers:Start(args.spellId, 42) -- Tauri: pull:9.9, then 42.0 every time
+	hornTime = GetTime()
+	if math.abs((timers:TimeLeft(193235) or 0) - bladeTimes[1]) > 1 then -- Dancing Blade bar missing or off
+		startBladeBar()
+	end
 	breathStarts = 0
 	StormBreathCount = 0
 	self:CDBar(188404, 4.9, CL.count:format(self:SpellName(188404), 1)) -- Storm Breath: 4.9-5.0 after the Horn
@@ -123,6 +138,11 @@ end
 function mod:BloodlettingSweep(args)
 	self:Message(args.spellId, "Attention", self:Tank() and "Info")
 	timers:CastStart(args.spellId)
+	-- Tauri: a Dancing Blade due during this cast (1.15s) is skipped, the next one comes at its usual time
+	local bladeLeft = timers:TimeLeft(193235)
+	if bladeLeft and bladeLeft < 1 then
+		startBladeBar()
+	end
 	-- Tauri: 18.0-18.1 start to start, later when Horn of Valor / Dancing Blade is being cast then
 	timers:Start(args.spellId, 18)
 end

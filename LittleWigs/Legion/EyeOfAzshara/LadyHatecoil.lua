@@ -107,7 +107,8 @@ function mod:CurseOfTheWitch(args)
 		self:Say(args.spellId)
 		local _, _, duration = self:UnitDebuff("player", args.spellId) -- Random lengths
 		self:Bar(args.spellId, duration or 6)
-		if self:BarTimeLeft(CL.count:format(self:SpellName(193597), StaticNovaCount)) + 4.5 > 6 and 6 > self:BarTimeLeft(CL.count:format(self:SpellName(193597), StaticNovaCount)) then
+		local novaLeft = timers:TimeLeft(193597) or 0 -- Static Nova
+		if novaLeft + 4.5 > 6 and 6 > novaLeft then
 			self:SayCountdown(args.spellId, duration, 8, 3)
 		else
 			self:SayCountdown(args.spellId, duration, nil, 3)
