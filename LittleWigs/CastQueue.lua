@@ -7,6 +7,9 @@
 --   * when a bar starts (predicted: a bar ending during another ability's
 --     expected cast is pushed to the end of that cast, chains included),
 --   * when a cast really starts (CastStart, corrects the prediction).
+-- A bar is only restarted when that is worth it: a push that would leave just a
+-- few seconds on it is not shown, the bar ends a bit early instead (a new very
+-- short bar is distracting). TimeLeft still gives the corrected time.
 --
 -- Usage in a boss module:
 --   local _, ns = ...
@@ -34,6 +37,10 @@ local GetTime, floor, max, abs, next, tremove = GetTime, math.floor, math.max, m
 
 -- Predicted casts whose cooldowns end less than this apart may come in either order
 local AMBIGUOUS = 1
+-- A running bar is not moved by less than this
+local MIN_CHANGE = 1
+-- A running (or just ended) bar is not pushed back when the new bar would be shorter than this
+local MIN_LENGTH = 5
 
 local queue = {}
 queue.__index = queue
@@ -42,7 +49,7 @@ queue.__index = queue
 -- @param mod the boss module that owns the bars
 -- @param spells list of {key, cast = seconds}, in tie-break order
 function ns.NewCastQueue(mod, spells)
-	local self = setmetatable({mod = mod, spells = {}, due = {}, shown = {}, text = {}, busyUntil = 0, busyFor = {}}, queue)
+	local self = setmetatable({mod = mod, spells = {}, due = {}, shown = {}, bar = {}, text = {}, busyUntil = 0, busyFor = {}}, queue)
 	for i = 1, #spells do
 		local s = spells[i]
 		self.spells[s[1]] = {cast = s.cast or 0, priority = i, unblocked = s.unblocked, delays = s.delays, uncertain = s.uncertain}
@@ -54,12 +61,14 @@ end
 function queue:Reset()
 	wipe(self.due)
 	wipe(self.shown)
+	wipe(self.bar)
 	wipe(self.text)
 	wipe(self.busyFor)
 	self.busyUntil = 0
 end
 
---- Seconds until the bar of the ability ends: negative when the cast is late, nil when it has no bar.
+--- Seconds until the ability is expected: negative when the cast is late, nil when it has no timer.
+-- The bar can end a bit earlier than this (see MIN_LENGTH).
 function queue:TimeLeft(key)
 	local shown = self.shown[key]
 	return shown and shown - GetTime()
@@ -70,15 +79,16 @@ end
 function queue:Start(key, length, text)
 	local due = GetTime() + length
 	self.due[key] = due -- when the cooldown is over
-	self.shown[key] = due -- when the bar ends (cooldown, pushed back by other casts)
+	self.shown[key] = due -- when the cast is expected (cooldown, pushed back by other casts)
+	self.bar[key] = nil -- when the bar on screen ends: none yet, Resolve starts it
 	self.text[key] = text
-	self.mod:CDBar(key, length, text)
 	self:Resolve()
 end
 
 local function forget(self, key)
 	self.due[key] = nil
 	self.shown[key] = nil
+	self.bar[key] = nil
 	self.text[key] = nil
 end
 
@@ -152,13 +162,15 @@ function queue:Resolve()
 		end
 		local key = tremove(pending, best)
 		local due = self.due[key]
-		if bestStart > due and blockerDue and due - blockerDue < AMBIGUOUS then
+		if bestStart > due and blockerDue and abs(due - blockerDue) < AMBIGUOUS then
 			-- two predicted casts this close can come in either order (bars are rounded down):
 			-- don't push this one, the real cast start corrects it
 			bestStart = due
 		end
-		if abs(bestStart - self.shown[key]) > 0.05 then
-			self.shown[key] = bestStart
+		self.shown[key] = bestStart
+		local bar = self.bar[key]
+		if not bar or (abs(bestStart - bar) >= MIN_CHANGE and (bestStart < bar or bestStart - now >= MIN_LENGTH)) then
+			self.bar[key] = bestStart
 			self.mod:CDBar(key, bestStart - now, self.text[key])
 		end
 		local spell = self.spells[key]

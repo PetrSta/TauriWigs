@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Rokmora", 1458, 1662)
 if not mod then return end
 mod:RegisterEnableMob(91003, 97720, 96247, 98406, 91006, 91001, 91000, 105636)
@@ -11,6 +12,13 @@ mod.engageId = 1790
 --------------------------------------------------------------------------------
 -- Locals
 --
+
+-- Tauri: Rokmora can't start Shatter or Razor Shards while casting the other one, it is
+-- then cast right after the blocking cast ends, see LittleWigs/CastQueue.lua
+local timers = ns.NewCastQueue(mod, {
+	{188114, cast = 4.3}, -- Shatter, Tauri: Razor Shards 4.4-4.5 after its start
+	{188169, cast = 3.8}, -- Razor Shards, Tauri: Shatter 3.9 after its start
+})
 
 local ShatterCount = 0
 local SkitterMarks = {} -- marks currently free, in the order they are handed out
@@ -95,8 +103,9 @@ end
 function mod:OnEngage()
 	resetSkitterMarks(self)
 	ShatterCount = 1
-	self:CDBar(188169, 25) -- Razor Shards
-	self:CDBar(188114, 20) -- Shatter
+	timers:Reset()
+	timers:Start(188169, 25) -- Razor Shards
+	timers:Start(188114, 20) -- Shatter
 end
 
 --------------------------------------------------------------------------------
@@ -139,37 +148,24 @@ end
 
 function mod:RazorShards(args)
 	self:Message(args.spellId, "Urgent", "Warning", CL.incoming:format(args.spellName))
-	self:CDBar(args.spellId, 29) -- pull:26.0, 29.1, 29.0, 29.1, 32.3 (held by Shatter), 29.1
-	-- Shatter coming due during the 3.8s cast is held until the cast ends (log: 0.0-0.7s after)
-	local shatterText = CL.count:format(self:SpellName(188114), ShatterCount)
-	local shatterLeft = self:BarTimeLeft(shatterText)
-	if shatterLeft == 0 then
-		shatterText = self:SpellName(188114) -- first bar from OnEngage has no count
-		shatterLeft = self:BarTimeLeft(shatterText)
-	end
-	if shatterLeft > 0 and shatterLeft < 3.8 then
-		self:CDBar(188114, 3.8, shatterText)
-	end
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 29) -- pull:26.0, 29.1, 29.0, 29.1, 32.3 (held by Shatter), 29.1
 end
 
 function mod:Brittle(args)
-	if self:BarTimeLeft(188114) > 5 or self:BarTimeLeft(CL.count:format(self:SpellName(188114), ShatterCount)) > 5 then
+	if (timers:TimeLeft(188114) or 0) > 5 then
 		self:CDBar(187793, 5)
 	end
 	self:Message(187793, "Attention", "Info", CL.spawned:format(self:SpellName(215929)))
 end
 
 function mod:Shatter(args)
-	BrittleTimeLeft = self:BarTimeLeft(187793)
+	local BrittleTimeLeft = self:BarTimeLeft(187793)
 	self:Message(args.spellId, "Attention", "Alert", CL.count:format(args.spellName, ShatterCount))
 	ShatterCount = ShatterCount + 1
-	self:CDBar(args.spellId, 24, CL.count:format(args.spellName, ShatterCount))
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 24, CL.count:format(args.spellName, ShatterCount))
 	self:CastBar(188114, 4.3)
-	-- Razor Shards coming due during the 4.3s cast is held until the cast ends (log: starts right as Shatter finishes)
-	local shardsLeft = self:BarTimeLeft(188169)
-	if shardsLeft > 0 and shardsLeft < 4.3 then
-		self:CDBar(188169, 4.3)
-	end
 	if BrittleTimeLeft > 0.9 and BrittleTimeLeft < 3.3 then
 		self:Message(187793, "Urgent", "Punch", CL.custom_sec:format(CL.spawned:format(self:SpellName(215929)), BrittleTimeLeft))
 	elseif BrittleTimeLeft > 3.2 and BrittleTimeLeft < 4.4 then

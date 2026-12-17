@@ -22,7 +22,7 @@ local timers = ns.NewCastQueue(mod, {
 	{197556, cast = 3.3}, -- Ravenous Leap, Tauri: 3.15 cast + jump
 	{196512, cast = 2}, -- Claw Frenzy, Tauri: Howl/Leap come 2.0-2.1s after it
 	-- Scent of Blood, Tauri: 3.1 cast + 6s channel, then nothing for another ~9s (next ability 18.2s after the cast start).
-	-- Uncertain: one cast was skipped on Tauri (70s gap), so only its real cast pushes the other bars.
+	-- Uncertain: a cast can be skipped (see ClawFrenzy), so only its real cast pushes the other bars.
 	{196838, cast = 18.1, uncertain = true},
 })
 --------------------------------------------------------------------------------
@@ -62,8 +62,7 @@ function mod:OnEngage()
 	if self:MobId(UnitGUID("boss1")) == 99868 then
 		timers:Start(196543, 3.9) -- Unnerving Howl, Tauri: 4.0
 		timers:Start(197556, 13.9) -- Ravenous Leap, Tauri: 14.0
-		timers:Start(196838, 22.9) -- Scent of Blood, Tauri: 23.0
-		scentMissedTimer = self:ScheduleTimer("ScentOfBloodMissed", 26.4)
+		self:StartScentOfBlood(22.9) -- Tauri: 23.0
 		-- Claw Frenzy: first one after Scent of Blood (and the next Howl), its bar starts with Scent of Blood
 	else
 		timers:Start(197556, 6.5) -- Ravenous Leap, Tauri: 6.6
@@ -156,8 +155,15 @@ end
 
 function mod:ClawFrenzy(args)
 	self:Message(args.spellId, "Important")
+	local scentDue = timers.due[196838]
+	local left = scentDue and scentDue - GetTime()
 	timers:CastStart(args.spellId)
 	timers:Start(args.spellId, 10) -- Tauri: 10.0-10.2
+	-- Tauri: a Scent of Blood that comes due during Claw Frenzy (2.0s) is not cast after it,
+	-- the next one comes a full cycle later (70.0s gap, seen once): show that one right away.
+	if left and left < 2 then
+		self:StartScentOfBlood(left + 35)
+	end
 	LeapCount = 1
 end
 
@@ -172,22 +178,23 @@ do
 			self:TargetMessage(196838, player, "Urgent", "Warning")
 		end
 	end
-	-- Tauri: one Scent of Blood was skipped (70s gap instead of 35s): when its bar
-	-- ran out 3.5s ago without a cast, show the next cycle instead of a stale bar
+	function mod:StartScentOfBlood(length)
+		timers:Start(196838, length)
+		if scentMissedTimer then
+			self:CancelTimer(scentMissedTimer)
+		end
+		scentMissedTimer = self:ScheduleTimer("ScentOfBloodMissed", length + 3.5)
+	end
+	-- Skipped for another reason: its bar ran out 3.5s ago without a cast, show the next cycle
 	function mod:ScentOfBloodMissed()
 		scentMissedTimer = nil
-		timers:Start(196838, 31.5)
-		scentMissedTimer = self:ScheduleTimer("ScentOfBloodMissed", 35)
+		self:StartScentOfBlood(31.5)
 	end
 	function mod:ScentOfBlood(args)
 		self:GetBossTarget(printTarget, 0.4, args.sourceGUID)
 		timers:CastStart(args.spellId) -- pushes Howl/Leap/Claw Frenzy that come due in the next 18.1s
-		timers:Start(args.spellId, 34.7) -- Tauri: 34.8-35.0
+		self:StartScentOfBlood(34.7) -- Tauri: 34.8-35.0
 		timers:Start(196512, 18.1) -- Claw Frenzy, Tauri: 18.2 after Scent of Blood (or after the next Howl)
-		if scentMissedTimer then
-			self:CancelTimer(scentMissedTimer)
-		end
-		scentMissedTimer = self:ScheduleTimer("ScentOfBloodMissed", 38.2)
 	end
 	function mod:ScentOfBloodRemoved(args)
 		self:PrimaryIcon(args.spellId)

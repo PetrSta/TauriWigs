@@ -28,6 +28,8 @@ local timers = ns.NewCastQueue(mod, {
 -- empowerment is Holy, otherwise Eye of the Storm.
 local thunder, holy, newest = false, false, nil
 local nextSpecial = 200901
+local boltDue = nil -- when Arcing Bolt comes off cooldown
+local thunderEnd = nil -- when Thunder fades, nil while it grows
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -57,6 +59,8 @@ function mod:OnBossEnable()
 	self:Log("SPELL_AURA_REMOVED", "ExpelLightRemoved", 192048)
 
 	self:Log("SPELL_AURA_APPLIED", "EmpowermentThunder", 192132) -- Mystic Empowerment: Thunder, grants Arcing Bolt
+	self:Log("SPELL_AURA_APPLIED_DOSE", "EmpowermentThunderGained", 192132)
+	self:Log("SPELL_AURA_REMOVED_DOSE", "EmpowermentThunderLost", 192132)
 	self:Log("SPELL_AURA_REMOVED", "EmpowermentThunderRemoved", 192132)
 	self:Log("SPELL_AURA_APPLIED", "EmpowermentHoly", 192133) -- Mystic Empowerment: Holy, grants Expel Light
 	self:Log("SPELL_AURA_REMOVED", "EmpowermentHolyRemoved", 192133)
@@ -67,6 +71,7 @@ end
 function mod:OnEngage()
 	thunder, holy, newest = false, false, nil
 	nextSpecial = 200901
+	boltDue, thunderEnd = nil, nil
 	timers:Reset()
 	timers:Start(191976, 4) -- Arcing Bolt (Thunder is applied at 4s and she casts it at once)
 	timers:Start(200901, 9) -- Eye of the Storm
@@ -91,6 +96,22 @@ local function updateSpecial()
 			timers:Start(want, left)
 		end
 		nextSpecial = want
+	end
+end
+
+local function startBolt(length)
+	boltDue = GetTime() + length
+	timers:Start(191976, length)
+end
+
+-- No Arcing Bolt without Thunder: drop its bar (it would push the others back) as soon as it is
+-- known that Thunder fades first, bring it back if Thunder grows again
+local function updateBolt()
+	local t, left = GetTime(), timers:TimeLeft(191976)
+	if left and thunderEnd and t + left > thunderEnd then
+		timers:Stop(191976)
+	elseif not left and not thunderEnd and boltDue then
+		timers:Start(191976, boltDue - t)
 	end
 end
 
@@ -123,7 +144,8 @@ do
 		if not isBoss(self, args) then return end
 		self:GetUnitTarget(printTarget, 0.4, args.sourceGUID)
 		timers:CastStart(args.spellId)
-		timers:Start(args.spellId, 11) -- 11.0-11.1 start to start
+		startBolt(11) -- 11.0-11.1 start to start
+		updateBolt()
 	end
 
 	function mod:ArcingBoltSuccess(args)
@@ -165,17 +187,32 @@ end
 function mod:EmpowermentThunder(args)
 	if self:MobId(args.destGUID) ~= 95833 then return end
 	thunder, newest = true, "thunder"
+	thunderEnd = nil
 	-- she casts Arcing Bolt as soon as she gets Thunder, unless she is casting
 	local busy = timers.busyUntil - GetTime()
 	if busy > 0 then
-		timers:Start(191976, busy)
+		startBolt(busy)
 	end
 	updateSpecial()
+end
+
+function mod:EmpowermentThunderGained(args)
+	if self:MobId(args.destGUID) ~= 95833 then return end
+	thunderEnd = nil
+	updateBolt()
+end
+
+function mod:EmpowermentThunderLost(args)
+	if self:MobId(args.destGUID) ~= 95833 then return end
+	-- Tauri: 2 stacks every 4s until it is gone, unless she gains Thunder again
+	thunderEnd = GetTime() + math.ceil(args.amount / 2) * 4
+	updateBolt()
 end
 
 function mod:EmpowermentThunderRemoved(args)
 	if self:MobId(args.destGUID) ~= 95833 then return end
 	thunder = false
+	boltDue, thunderEnd = nil, nil
 	if newest == "thunder" and holy then
 		newest = "holy"
 	end
