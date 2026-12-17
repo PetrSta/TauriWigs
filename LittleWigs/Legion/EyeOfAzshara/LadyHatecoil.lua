@@ -12,12 +12,14 @@ mod.engageId = 1811
 local FocusedLightningCount = 0
 local StaticNovaCount = 0
 
--- Tauri: Monsoon that comes due during Focused Lightning is cast right after it
--- (pull+134.2, at the end of the 4.2s cast instead of 131.1), see LittleWigs/CastQueue.lua.
--- Saltsea Globule stays a plain bar: Beckon Storm was never delayed and Monsoon is cast during it.
+-- Tauri: an ability that comes due during another cast is cast right after it, see LittleWigs/CastQueue.lua.
+-- Monsoon waited for Focused Lightning (pull+134.2 instead of 131.1) and for Beckon Storm (pull+70.9 instead of 70.0),
+-- Beckon Storm started right at the end of Curse of the Witch (pull+18.6, 118.8).
 local timers = ns.NewCastQueue(mod, {
 	{193597, cast = 4}, -- Static Nova, Tauri: 4.0-4.2 cast
 	{193611, cast = 4}, -- Focused Lightning, Tauri: 4.1-4.2 cast
+	{193698, cast = 1.5}, -- Curse of the Witch, Tauri: 1.5-1.7 cast
+	{"blob", cast = 2}, -- Beckon Storm (Saltsea Globule), Tauri: 2.1-2.2 cast
 	{196610}, -- Monsoon, instant
 })
 
@@ -61,8 +63,10 @@ function mod:OnBossEnable()
 	self:Log("SPELL_CAST_SUCCESS", "FocusedLightningSuccess", 193611)
 	self:Log("SPELL_AURA_APPLIED", "CurseOfTheWitch", 193698)
 	self:Log("SPELL_AURA_REMOVED", "CurseOfTheWitchRemoved", 193698)
+	self:Log("SPELL_CAST_START", "BeckonStormStart", 193682)
 	self:Log("SPELL_CAST_SUCCESS", "BeckonStorm", 193682)
 
+	self:RegisterUnitEvent("UNIT_SPELLCAST_START", nil, "boss1")
 	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", nil, "boss1")
 end
 
@@ -72,7 +76,8 @@ function mod:OnEngage()
 	timers:Reset()
 	timers:Start(193597, 10, CL.count:format(self:SpellName(193597), StaticNovaCount)) -- Static Nova, Tauri: 9.9
 	timers:Start(193611, 25, CL.count:format(self:SpellName(193611), FocusedLightningCount)) -- Tauri: 24.9
-	self:CDBar("blob", 20, -12139, L.blob_icon) -- Saltsea Globule, Tauri: 20.8 (spawn)
+	timers:Start(193698, 17) -- Curse of the Witch, Tauri: 17.0
+	timers:Start("blob", 18, 193682) -- Beckon Storm, Tauri: 18.6, right after Curse of the Witch
 	if not self:Normal() then
 		timers:Start(196610, 30) -- Monsoon, Tauri mythic: 30.0
 	end
@@ -101,14 +106,25 @@ function mod:FocusedLightningSuccess(args)
 	self:CloseProximity(args.spellId)
 end
 
+function mod:UNIT_SPELLCAST_START(_, _, spellName)
+	-- The cast uses several spell ids (193712, 193716, 193717 in one fight), so match the name
+	if spellName == self:SpellName(193698) then -- Curse of the Witch
+		-- Tauri m pull:17.0, 40.0, 29.9, 30.2, then none for 35.3+ (boss died)
+		-- 30s cooldown, but a curse that comes due during Static Nova is not cast right after it: it took 40s instead.
+		local nova = timers:TimeLeft(193597)
+		local skipped = nova and nova < 30 and nova + 4 > 30
+		timers:CastStart(193698)
+		timers:Start(193698, skipped and 40 or 30)
+	end
+end
+
 function mod:CurseOfTheWitch(args)
 	if self:Me(args.destGUID) then
 		self:TargetMessage(args.spellId, args.destName, "Personal", "Alarm")
 		self:Say(args.spellId)
 		local _, _, duration = self:UnitDebuff("player", args.spellId) -- Random lengths
-		self:Bar(args.spellId, duration or 6)
-		local novaLeft = timers:TimeLeft(193597) or 0 -- Static Nova
-		if novaLeft + 4.5 > 6 and 6 > novaLeft then
+		self:TargetBar(args.spellId, duration or 6, args.destName) -- "on YOU", the plain text is the cooldown bar
+		if self:BarTimeLeft(CL.count:format(self:SpellName(193597), StaticNovaCount)) + 4.5 > 6 and 6 > self:BarTimeLeft(CL.count:format(self:SpellName(193597), StaticNovaCount)) then
 			self:SayCountdown(args.spellId, duration, 8, 3)
 		else
 			self:SayCountdown(args.spellId, duration, nil, 3)
@@ -119,13 +135,18 @@ end
 function mod:CurseOfTheWitchRemoved(args)
 	if self:Me(args.destGUID) then
 		self:Message(args.spellId, "Personal", nil, CL.removed:format(args.spellName))
-		self:StopBar(args.spellName)
+		self:StopBar(args.spellName, args.destName)
 	end
 end
 
-function mod:BeckonStorm(args)
+function mod:BeckonStormStart()
+	timers:CastStart("blob")
+	-- The queue has no icon argument: the spell id as text gives the bar both its name and its icon
+	timers:Start("blob", 50, 193682) -- Tauri m pull:18.6, 50.1, 50.1 (spawn, retail: pull:21.3, 47.4 / m pull:21.3, 49.8, 47.4)
+end
+
+function mod:BeckonStorm()
 	self:Message("blob", "Important", "Info", CL.spawned:format(self:SpellName(-12139)), L.blob_icon) -- Saltsea Globule
-	self:CDBar("blob", 50, -12139, L.blob_icon) -- Saltsea Globule -- pull:21.3, 47.4 / m pull:21.3, 49.8, 47.4 / Tauri m pull:20.8, 51.0, 50.0
 end
 
 function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
@@ -133,6 +154,6 @@ function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
 	if spellId == 196634 or spellId == 196629 then -- Monsoon
 		self:Message(196610, "Positive")
 		timers:CastStart(196610)
-		timers:Start(196610, 20) -- Tauri: 20.0-20.9, 23.1 after Focused Lightning
+		timers:Start(196610, 20) -- Tauri: 20.0-20.1, 20.9 after Beckon Storm, 23.1 after Focused Lightning
 	end
 end
