@@ -12,16 +12,32 @@ mod.engageId = 1810
 --------------------------------------------------------------------------------
 -- Locals
 --
+local max = math.max
 local addCount = 1
 local lastReinforcements = 0
 -- Tauri: the boss casts these one after another, a spell that comes off cooldown
 -- during another cast waits for it (Crashing Wave -> Impaling Spear -> Call Reinforcements)
 local timers = ns.NewCastQueue(mod, {
-	{191900, cast = 3.3}, -- Crashing Wave (2.5s cast, Impaling Spear starts 3.3s after it)
+	{191900, cast = 2.6, delays = {[192094] = 3.3, [196563] = 3.3}}, -- Crashing Wave (2.5s cast, Impaling Spear starts 3.3s after it)
 	{192094, cast = 5.1}, -- Impaling Spear (5s cast)
-	{192131, cast = 3, uncertain = true}, -- Throw Spear (instant, nothing else for 3s; only cast at distant players, often skipped)
+	{192131, cast = 3, uncertain = true}, -- Throw Spear (instant, nothing else for 3s; 5 of 11 expected ones were never cast)
 	{196563, cast = 2}, -- Call Reinforcements (2s cast)
 })
+
+-- Tauri: the boss tries to cast Throw Spear every 15s (right after the cast in progress, if any).
+-- Some tries give no cast (reason not visible in the log), then the next one comes 15s later.
+-- Pull to cast in the log: 42.8, 60.6, 75.5, 90.6, 105.6, 171.8, this rule fits them all.
+local function RollThrowSpear(grace)
+	local left = timers:TimeLeft(192131)
+	if left and left < -grace then
+		timers:Start(192131, 15 + left)
+	end
+end
+
+local function CastStart(spellId)
+	RollThrowSpear(0.3) -- an earlier try without a cast, this cast didn't delay it
+	timers:CastStart(spellId)
+end
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -71,7 +87,8 @@ function mod:OnEngage()
 	timers:Reset()
 	timers:Start(191900, self:Normal() and 31 or 25) -- Crashing Wave, m: 25.1
 	timers:Start(192094, self:Normal() and 35 or 28) -- Impaling Spear, m: 28.4 (right after Crashing Wave)
-	timers:Start(192131, 10.9) -- Throw Spear, not seen this early on Tauri (only cast at distant players)
+	timers:Start(192131, 10.9) -- Throw Spear, first try between 10.1 and 12.8 (worked out from the later casts, it gave no cast in the log)
+	self:ScheduleTimer("CheckThrowSpear", 11.4)
 	if self:Normal() then
 		self:CDBar(192072, 5) -- Call Reinforcements
 	else
@@ -106,12 +123,20 @@ end
 
 function mod:ThrowSpearCast(args)
 	timers:CastStart(args.spellId)
-	timers:Start(args.spellId, 15) -- Tauri m: 14.9-15.1 when cast in a row, often skipped (no distant player)
+	timers:Start(args.spellId, 15) -- Tauri m: 14.9-15.1, or right after the cast in progress
+end
+
+function mod:CheckThrowSpear()
+	RollThrowSpear(0.4) -- casts came up to 0.3s after the bar
+	local left = timers:TimeLeft(192131)
+	if left then
+		self:ScheduleTimer("CheckThrowSpear", max(left, 0) + 0.5)
+	end
 end
 
 function mod:ImpalingSpear(args)
 	self:TargetMessage(args.spellId, args.destName, "Important", "Warning")
-	timers:CastStart(args.spellId) -- the debuff is applied at the cast start (191946)
+	CastStart(args.spellId) -- the debuff is applied at the cast start (191946)
 	timers:Start(args.spellId, 27) -- Tauri m: 26.8-27.4, 29.6 after a Crashing Wave delayed by Throw Spear
 	self:PrimaryIcon(args.spellId, args.destName)
 	if self:Me(args.destGUID) then
@@ -153,7 +178,7 @@ do
 		addCount = addCount + 1
 	end
 	function mod:CallReinforcementsStart(args) -- Heroic +
-		timers:CastStart(args.spellId)
+		CastStart(args.spellId)
 		timers:Start(args.spellId, 27) -- Tauri m: 26.9-27.3 start to start when not delayed by other casts
 	end
 	function mod:CallReinforcements(args) -- Heroic +
@@ -172,7 +197,7 @@ end
 
 function mod:CrashingWave(args)
 	self:Message(args.spellId, "Attention", "Alert", CL.casting:format(args.spellName))
-	timers:CastStart(args.spellId)
+	CastStart(args.spellId)
 	timers:Start(args.spellId, 27) -- Tauri m: 26.9-27.6, 29.5 when delayed by Throw Spear
 end
 

@@ -18,13 +18,13 @@ local GaseousBubblesCount = 1
 local bubblesOnMe = false
 
 -- Tauri: an ability that comes due while another one is being cast waits for it
--- (Ground Slam after Quake, Gaseous Bubbles after Ground Slam, Call the Seas after
--- Ground Slam / Gaseous Bubbles), so all timers share a cast queue.
+-- (Ground Slam after Quake / Gaseous Bubbles, the others after Ground Slam, Call the
+-- Seas after Gaseous Bubbles), so all timers share a cast queue.
 local timers = ns.NewCastQueue(mod, {
 	{193051, cast = 0}, -- Call the Seas (instant)
-	{193152, cast = 2.6}, -- Quake (1.5s cast, next cast 2.6-2.7s after the start)
-	{193093, cast = 1.6}, -- Ground Slam (next cast 1.6-2.8s after the start)
-	{193018, cast = 1.2}, -- Gaseous Bubbles (2s cast, Call the Seas 1.3-1.8s after the start)
+	{193152, cast = 1.6}, -- Quake (cast takes 1.6-1.7s, a waiting Ground Slam starts 1.6-1.7s after the start)
+	{193093, cast = 2.6}, -- Ground Slam (cast takes 2.6-2.8s, a waiting cast starts 2.6-2.8s after the start)
+	{193018, cast = 2}, -- Gaseous Bubbles (cast takes 2.0-2.3s, a waiting cast starts 2.1-2.4s after the start)
 })
 
 --------------------------------------------------------------------------------
@@ -143,13 +143,13 @@ end
 
 function mod:GaseousBubbles(args)
 	timers:CastStart(args.spellId)
-	timers:Start(args.spellId, 32) -- Tauri cast start: pull:10.1, 35.4, 32.0, 33.1, 32.2 (35.4 waited for Ground Slam)
+	timers:Start(args.spellId, 32) -- Tauri cast start: pull:10.1, 35.4, 32.0, 32.1, 32.2 (35.4 waited for Quake and Ground Slam)
 end
 
 function mod:GroundSlam(args)
 	self:Message(args.spellId, "Urgent", "Info", CL.incoming:format(args.spellName))
 	timers:CastStart(args.spellId)
-	timers:Start(args.spellId, 18) -- Tauri: pull:5.1, 18.0, 20.8, 18.0, 17.6, 18.0, 19.1, 18.2, 18.0, 18.9
+	timers:Start(args.spellId, 18) -- Tauri: pull:5.1, 18.0, 19.8, 18.0, 18.7, 18.0, 18.1, 18.1, 18.0, 19.0 (19.8 and 19.0 waited for Quake, 18.7 for Gaseous Bubbles)
 end
 
 function mod:Quake(args)

@@ -19,6 +19,7 @@ local submergeHp = 66
 -- held by Rampage until it was interrupted at 167.9, cast at 168.0)
 local timers = ns.NewCastQueue(mod, {
 	{191855, cast = 0}, -- Toxic Wound (instant)
+	{192050, cast = 1}, -- Poison Spit: 1.0-1.2
 	{191873, cast = 2.2}, -- Submerge: emote to cast 2.1-2.2, Rampage follows at once
 	{191848, cast = 3}, -- Rampage: 30s channel, interrupted after 3.4-13.1 (keep bars early)
 })
@@ -32,6 +33,7 @@ function mod:GetOptions()
 		191797,  -- Winds
 		191873, -- Submerge
 		{191855, "SAY", "ICON"}, -- Toxic Wound
+		192050, -- Poison Spit
 		{192005, "SAY"}, -- Arcane Blast
 		192007, -- Arcane Blast
 	}
@@ -42,7 +44,9 @@ function mod:OnBossEnable()
 	
 	self:Log("SPELL_AURA_APPLIED", "Winds", 191797)
 	self:Log("SPELL_CAST_SUCCESS", "ToxicWoundCast", 191855)
+	self:Log("SPELL_CAST_START", "PoisonSpit", 192050)
 	self:Log("SPELL_CAST_SUCCESS", "Rampage", 191848)
+	self:Log("SPELL_AURA_REMOVED", "RampageOver", 191848)
 	self:Log("SPELL_AURA_APPLIED", "ToxicWound", 191855)
 	self:Log("SPELL_AURA_REMOVED", "ToxicWoundOver", 191855)
 	self:Log("SPELL_CAST_START", "ArcaneBlast", 192005)
@@ -54,6 +58,7 @@ function mod:OnEngage()
 	submergeHp = 66
 	timers:Reset()
 	timers:Start(191855, 14) -- Toxic Wound: 14.9
+	timers:Start(192050, 10) -- Poison Spit: first cast on the pull, next 10.0 later
 end
 
 --------------------------------------------------------------------------------
@@ -94,12 +99,23 @@ function mod:CHAT_MSG_RAID_BOSS_EMOTE(_, msg)
 	if msg:find("191873", nil, true) then
 		self:Message(191873, "Attention", "Long", CL.percent:format(submergeHp, self:SpellName(191873)))
 		submergeHp = submergeHp - 33
+		timers:Stop(192050) -- Poison Spit: not cast again until 10s after Rampage
 		timers:CastStart(191873)
 	end
 end
 
 function mod:Rampage(args)
+	timers:Stop(192050) -- can be channeled again without a Submerge (7.3s after an interrupt in the log)
 	timers:CastStart(args.spellId)
+end
+
+function mod:RampageOver()
+	timers:Start(192050, 10) -- Poison Spit: 10.0-10.1 after Rampage ends
+end
+
+function mod:PoisonSpit(args)
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 10) -- 10.0-10.1
 end
 
 function mod:ToxicWoundCast(args)
