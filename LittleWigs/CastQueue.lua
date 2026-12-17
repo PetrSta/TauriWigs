@@ -154,8 +154,9 @@ function queue:Resolve()
 		local due = self.due[key]
 		if bestStart > due and blockerDue and due - blockerDue < AMBIGUOUS then
 			-- two predicted casts this close can come in either order (bars are rounded down):
-			-- don't push this one, the real cast start corrects it
-			bestStart = due
+			-- don't push this one past the other, the real cast start corrects it. A cast that
+			-- is really in progress still delays it.
+			bestStart = max(due, self.busyUntil, self.busyFor[key] or 0)
 		end
 		if abs(bestStart - self.shown[key]) > 0.05 then
 			self.shown[key] = bestStart
