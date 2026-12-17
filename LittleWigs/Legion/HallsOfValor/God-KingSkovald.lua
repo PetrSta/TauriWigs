@@ -42,6 +42,29 @@ local savageDue = 0 -- when Savage Blade comes off cooldown
 local aegisDropped = nil -- when the player dropped the Aegis (Skovald goes to claim it)
 local fakeRush = false
 
+-- Is the Felblaze Rush coming in `rushLeft` seconds fake? Tauri: a Savage Blade that is due right
+-- after the rush cast (after Ragnarok, which held both back) starts as that cast ends and cancels it:
+-- 1.2-1.3s after the rush cast start in all fake ones, 2.7s or more after the real ones.
+local function isFakeRush(rushLeft)
+	local savageLeft = timers:TimeLeft(193668)
+	if not savageLeft or aegisDropped then return false end -- Savage Blade waits for the Aegis claim
+	if savageLeft < rushLeft then -- cast before this rush: look at the one after it
+		savageLeft = savageLeft + 17.9
+	end
+	return savageLeft - rushLeft < 1.5
+end
+
+-- Show in the bar if the next Felblaze Rush will be fake, call after everything that moves the timers
+local function updateRush()
+	local left = timers:TimeLeft(193659)
+	if not left then return end
+	local old, text = timers.text[193659], isFakeRush(left) and L.fake_rush:format(mod:SpellName(193659)) or nil
+	if text ~= old then
+		mod:StopBar(old or 193659) -- not timers:Stop, that would move the other bars
+		timers:Start(193659, timers.due[193659] - GetTime(), text)
+	end
+end
+
 --------------------------------------------------------------------------------
 -- Initialization
 --
@@ -86,6 +109,7 @@ function mod:OnEngage()
 	timers:Start(193826, 12) -- Ragnarok, Tauri: 12.1 (starts with 80 energy)
 	startSavageBlade(self:Normal() and 24 or 30) -- Tauri mythic: 30.1
 	timers:Start(193659, 9.9) -- Felblaze Rush, Tauri: 10.0
+	updateRush()
 end
 
 --------------------------------------------------------------------------------
@@ -103,6 +127,7 @@ function mod:AegisOfAggramarDroppedByPlayer()
 	-- the Savage Blade cooldown pauses until he starts claiming it
 	aegisDropped = GetTime()
 	timers:CastStart("aegis")
+	updateRush()
 end
 
 function mod:ClaimTheAegis(args)
@@ -114,6 +139,7 @@ function mod:ClaimTheAegis(args)
 		aegisDropped = nil
 		timers:Start(193668, savageDue - t)
 	end
+	updateRush()
 end
 
 function mod:AegisOfAggramarDroppedBySkovald(args)
@@ -134,15 +160,18 @@ function mod:SavageBlade(args)
 	self:Message(args.spellId, "Attention", self:Tank() and "Warning")
 	timers:CastStart(args.spellId)
 	startSavageBlade(17.9) -- Tauri: 17.9-18.1 (more when delayed by another cast or the Aegis claim)
+	updateRush()
 end
 
 function mod:RagnarokStart(args)
 	self:Message(args.spellId, "Urgent", "Long")
 	timers:CastStart(args.spellId)
+	updateRush()
 end
 
 function mod:Ragnarok(args)
 	timers:Start(args.spellId, 59.5) -- energy, Tauri: 59.8-60.0 after the cast ends
+	updateRush()
 end
 
 do
@@ -150,7 +179,7 @@ do
 	local function printTarget(self, name, guid)
 		local t = GetTime()
 		if fakeRush then
-			-- Savage Blade comes right as the cast ends and cancels the rush: no charge, no damage
+			-- no charge, no damage
 			prev = t
 			self:TargetMessage(193659, name, "Neutral", nil, L.fake_rush:format(self:SpellName(193659)))
 		elseif self:Me(guid) then
@@ -163,16 +192,17 @@ do
 		end
 	end
 	function mod:FelblazeRush(args)
+		if timers.text[193659] then
+			self:StopBar(timers.text[193659]) -- the next bar may have another text and not replace it
+		end
 		timers:CastStart(args.spellId)
-		-- Tauri: a Savage Blade that comes due during the cast (after Ragnarok) starts the moment
-		-- the cast ends and cancels the rush; otherwise it came 2.7s or more after the cast start
-		local savageLeft = timers:TimeLeft(193668)
-		fakeRush = savageLeft and savageLeft < 1.5 or false
+		fakeRush = isFakeRush(0)
 		self:GetUnitTarget(printTarget, 0.3, args.sourceGUID)
 		if not fakeRush then
 			self:PrimaryIcon(193659, args.destName)
 		end
 		timers:Start(args.spellId, 9.9) -- Tauri: 10.0-10.3 (more when delayed by another cast)
+		updateRush()
 	end
 	function mod:FelblazeRushEnd(args)
 		self:PrimaryIcon(193659, nil)
