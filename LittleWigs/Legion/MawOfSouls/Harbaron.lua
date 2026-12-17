@@ -15,35 +15,32 @@ mod.engageId = 1823
 
 -- Tauri: Harbaron can't start an ability while casting another one, the ability is
 -- then cast right after the blocking cast ends, see LittleWigs/CastQueue.lua
--- Tauri: on a tie Nether Rip goes before Summon Shackled Servitor and Cosmic Scythe
+-- On a tie the one listed first goes first.
 local timers = ns.NewCastQueue(mod, {
-	-- Fragment, Tauri: 3.1 cast + 3s channel, next cast 6.1-6.2 after its start,
-	-- but Cosmic Scythe only 8.3-8.7 after it
-	{194325, cast = 6.1, delays = {[194216] = 8.3}},
-	{194668, cast = 1.3}, -- Nether Rip, Tauri: next cast 1.3-2.5 after its start
-	-- Summon Shackled Servitor, Tauri: next cast 1.4-2.5 after its start, but Cosmic Scythe
-	-- only 5.0 after it
-	{194231, cast = 1.5, delays = {[194216] = 4.9}},
+	{194668, cast = 0.9}, -- Nether Rip, Tauri: next cast 0.8-1.0 after its start
+	-- Fragment, Tauri: 3.1 cast + 3s channel. Nether Rip can be cast during the channel, Cosmic
+	-- Scythe only 8.2-8.4 after its start, Summon Shackled Servitor is skipped (see below)
+	{194325, cast = 3.1, delays = {[194216] = 8.2}},
+	-- Summon Shackled Servitor, Tauri: Nether Rip 1.6 after its start, but Cosmic Scythe only
+	-- 4.6-4.9 after it (and Fragment after that Scythe, see UNIT_SPELLCAST_START)
+	{194231, cast = 1.5, delays = {[194216] = 4.6}},
 	{194216, cast = 2.4}, -- Cosmic Scythe, Tauri: next cast 2.4-2.5 after its start
 })
 
--- Cooldowns that are not one fixed interval, by cast count (the cooldown started by
--- the nth cast); past the end of a table the last `loop` entries repeat.
--- Older Tauri logs, except where the 05.12 log differs (05.12 wins).
-local cooldowns = {
-	[194325] = {40, 41.2, 38.9, 37.7, 41.2, loop = 3}, -- Fragment
-	[194231] = {38, 27.9, loop = 1}, -- Summon Shackled Servitor, older logs: 27.9 after the 1st too
-}
-local castCount = {}
+-- Tauri: a Servitor that comes due during Fragment (cast + channel) is not delayed but lost,
+-- the next one comes a full cooldown later
+local SERVITOR_COOLDOWN = 19 -- Tauri: 19.0-19.1
+local FRAGMENT_CAST, FRAGMENT_END = 3.1, 6.2
+local servitorDue = 0 -- when the cooldown of Summon Shackled Servitor is over
 
-local function cooldown(key)
-	local count = (castCount[key] or 0) + 1
-	castCount[key] = count
-	local list = cooldowns[key]
-	while count > #list do
-		count = count - list.loop
-	end
-	return list[count]
+-- If the Servitor comes due during a Fragment that starts in `fragmentIn` seconds: move
+-- servitorDue to the cast after the lost one and return true
+local function skipServitor(fragmentIn)
+	local intoFragment = servitorDue - GetTime() - fragmentIn
+	if intoFragment < 0 or intoFragment > FRAGMENT_END then return end
+	-- Tauri: 19.0 after the lost one when that was due during the channel, 21.0 during the cast
+	servitorDue = servitorDue + SERVITOR_COOLDOWN + (intoFragment < FRAGMENT_CAST and 1.9 or 0)
+	return true
 end
 
 --------------------------------------------------------------------------------
@@ -71,12 +68,12 @@ end
 
 function mod:OnEngage()
 	timers:Reset()
-	wipe(castCount)
-	timers:Start(194216, 5.6) -- Cosmic Scythe, Tauri: 5.7
-	timers:Start(194231, 8) -- Summon Shackled Servitor, Tauri: 8.1
-	timers:Start(194325, 21) -- Fragment, Tauri: 21.1
+	servitorDue = GetTime() + 7
+	timers:Start(194216, 5.6) -- Cosmic Scythe, Tauri: 5.7, or 11.7 when the Servitor came first
+	timers:Start(194231, 7) -- Summon Shackled Servitor, Tauri: 7.0, or 8.1 after a Cosmic Scythe
+	timers:Start(194325, 21) -- Fragment, Tauri: 21.1, or 22.7 after a Cosmic Scythe
 	if not self:Normal() then
-		timers:Start(194668, 14.3) -- Nether Rip, Tauri: 16.6, after the 2nd Cosmic Scythe
+		timers:Start(194668, 15) -- Nether Rip, Tauri: 15.0, or 16.6 after a Cosmic Scythe
 	end
 end
 
@@ -96,12 +93,24 @@ do
 		elseif spellId == 194231 then -- Summon Shackled Servitor
 			prevCast = castGUID
 			timers:CastStart(spellId)
-			timers:Start(spellId, cooldown(spellId))
+			servitorDue = GetTime() + SERVITOR_COOLDOWN
+			local fragment = timers:TimeLeft(194325)
+			if fragment and fragment < 4.8 then
+				-- Tauri: a Fragment that comes due during the Servitor cast waits for the Cosmic Scythe
+				-- after it, 7.4-8.0 in total. Not in the queue's `delays`: their cooldowns often end
+				-- together, and the bar must not be pushed back before we know which one came first
+				timers:Start(194325, 4.8)
+				fragment = timers:TimeLeft(194325)
+			end
+			if fragment and SERVITOR_COOLDOWN - fragment >= 1 then -- closer than that either can come first
+				skipServitor(fragment)
+			end
+			timers:Start(spellId, servitorDue - GetTime())
 			self:Message(spellId, "Attention", "Info", CL.incoming:format(self:SpellName(spellId)))
 		elseif spellId == 194668 then -- Nether Rip
 			prevCast = castGUID
 			timers:CastStart(spellId)
-			timers:Start(spellId, 15.7) -- Tauri: 15.7-16.1
+			timers:Start(spellId, 15.9) -- Tauri: 15.9-16.1
 		end
 	end
 end
@@ -123,8 +132,11 @@ do
 	end
 	function mod:Fragment(args)
 		self:GetUnitTarget(printTarget, 0.4, args.sourceGUID)
+		if skipServitor(0) then
+			timers:Start(194231, servitorDue - GetTime())
+		end
 		timers:CastStart(args.spellId)
-		timers:Start(args.spellId, cooldown(args.spellId))
+		timers:Start(args.spellId, 30) -- Tauri: 30.0-30.1
 	end
 end
 
