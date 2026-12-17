@@ -13,6 +13,7 @@ mod.engageId = 1850
 --
 
 local nextTeleportSoonWarning = 0
+local nextSapSoul = 0
 
 --------------------------------------------------------------------------------
 -- Initialization
@@ -53,7 +54,8 @@ end
 
 function mod:OnEngage()
 	nextTeleportSoonWarning = 75 -- Teleport at 70%
-	self:CDBar(200904, 11.6, self:SpellName(206303)) -- Sap Soul
+	nextSapSoul = GetTime() + 10.1
+	self:CDBar(200904, 10.1, self:SpellName(206303)) -- Sap Soul, Tauri: 10.13
 end
 
 --------------------------------------------------------------------------------
@@ -73,6 +75,7 @@ end
 
 function mod:Teleport(args)
 	self:Message(args.spellId, "Attention", "Info", CL.casting:format(args.spellName))
+	self:StopBar(self:SpellName(206303)) -- Sap Soul, not cast during Void Shield
 end
 
 function mod:VoidShieldApplied(args)
@@ -81,6 +84,11 @@ end
 
 function mod:VoidShieldRemoved(args)
 	self:Message(args.spellId, "Positive", "Info", CL.removed:format(args.spellName))
+	-- Sap Soul's cooldown keeps running during the teleport, if it's already over he casts it right away
+	local timeLeft = nextSapSoul - GetTime()
+	if timeLeft > 0 then
+		self:CDBar(200904, timeLeft, self:SpellName(206303)) -- Sap Soul
+	end
 end
 
 do
@@ -99,12 +107,14 @@ end
 
 function mod:SapSoul(args)
 	self:Message(200904, "Attention", "Info", CL.casting:format(args.spellName))
-	self:CDBar(200904, 15.8, args.spellName)
+	nextSapSoul = GetTime() + 19.9
+	self:CDBar(200904, 19.9, self:SpellName(206303)) -- Tauri: 19.96 - 20.13
 end
 
 function mod:SapSoulInterruptible(args)
 	self:Message(200904, "Attention", self:Interrupter() and "Warning" or "Info", CL.casting:format(args.spellName))
-	self:CDBar(200904, 20, args.spellName)
+	nextSapSoul = GetTime() + 20
+	self:CDBar(200904, 20, self:SpellName(206303))
 end
 
 do

@@ -46,9 +46,9 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	nextFocusing = GetTime() + 32
-	self:Bar(194323, 30.7) -- Focusing
-	self:CDBar(194945, 12.4) -- Lingering Gaze
+	nextFocusing = GetTime() + 30
+	self:Bar(194323, 30) -- Focusing
+	self:CDBar(194945, 15) -- Lingering Gaze
 end
 
 --------------------------------------------------------------------------------
@@ -57,8 +57,11 @@ end
 
 function mod:LingeringGazeCast(args)
 	self:Message(194945, "Important", "Alarm", CL.casting:format(args.spellName))
-	if nextFocusing - GetTime() > 18 then -- values lower than 18 sometimes failed
-		self:CDBar(194945, 15.7)
+	-- Tauri: cast every 15.0-15.1s, but Focusing replaces the cast that would come with it.
+	-- Negative = Focusing is just over (this cast can come right before the Beamed event).
+	local focusingIn = nextFocusing - GetTime()
+	if focusingIn > 18 or focusingIn < 0 then
+		self:CDBar(194945, 15)
 	end
 end
 
@@ -96,5 +99,5 @@ function mod:Beamed(args)
 	self:Bar(args.spellId, 15)
 	self:Bar(194323, 60) -- Focusing
 	nextFocusing = GetTime() + 60
-	self:CDBar(194945, 5.9) -- Lingering Gaze
+	-- Tauri: Lingering Gaze is cast at the same moment, its bar starts there
 end
