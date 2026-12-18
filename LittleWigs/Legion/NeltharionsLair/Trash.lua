@@ -37,6 +37,10 @@ local mark = {
 
 -- Tauri: first cast after the mob is pulled (it enters combat, first damage event, or first Jagged Disc cast)
 local pullTimers = {
+	[113998] = {{183088, 7}}, -- Mightstone Breaker: Avalanche (7.5s after we enter combat)
+	[90997] = {{183088, 7}}, -- Mightstone Breaker: Avalanche
+	[92612] = {{183088, 7}}, -- Mightstone Breaker: Avalanche
+	[113538] = {{183088, 7}}, -- Mightstone Breaker: Avalanche
 	[91000] = {{193505, 7}, {226296, 9}}, -- Vileshard Hulk: Fracture, Piercing Shards (always 2s after Fracture)
 	[102287] = {{226406, 3.5}, {201983, 10.5}}, -- Emberhusk Dominator: Ember Swipe, Frenzy
 	[113537] = {{226406, 3.5}, {201983, 10.5}}, -- Emberhusk Dominator: Ember Swipe, Frenzy
@@ -46,6 +50,7 @@ local pullTimers = {
 -- Tauri: {cooldown, longest time the cast can come after the bar ended}
 -- (a table = cooldown after the mob's nth cast, `loop` after that)
 local cooldowns = {
+	[183088] = {20, 3}, -- Avalanche (20.0-20.1; a packmate pulled later casts up to 2.8s after the pull bar)
 	[193505] = {17, 3}, -- Fracture (17.0-17.1)
 	[226296] = {17, 3}, -- Piercing Shards (17.0-17.1)
 	[226406] = {10, 2}, -- Ember Swipe (9.9-10.1)
@@ -154,7 +159,7 @@ function mod:OnBossEnable()
 	self:RegisterEvent("UNIT_COMBAT", "PullUnit")
 	self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", "PullUnit")
 	self:RegisterEvent("UNIT_HEALTH_FREQUENT", "PullUnit")
-	self:Death("MobDied", 91000, 102287, 113537, 102232, 91006, 102404)
+	self:Death("MobDied", 113998, 90997, 92612, 113538, 91000, 102287, 113537, 102232, 91006, 102404)
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", "OutOfCombat")
 end
 
@@ -377,6 +382,7 @@ end
 -- Mightstone Breaker
 function mod:Avalanche(args)
 	self:Message(args.spellId, "Attention", "Long")
+	self:MobCast(args.spellId, args.sourceGUID)
 end
 
 -- Vileshard Hulk
