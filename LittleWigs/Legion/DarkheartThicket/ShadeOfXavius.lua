@@ -13,10 +13,10 @@ mod.engageId = 1839
 -- Locals
 --
 
--- Tauri: Nightmare Bolt cooldown after the nth cast (20.2, 21.9, hidden by Apocalyptic Nightmare, 21.0, 21.4, 21.7):
--- no other cast explains the differences
-local boltCooldowns = {20.1, 21.8, 20.1, 20.9, 21.4, 21.6}
-local boltCount = 0
+-- Tauri: Nightmare Bolt comes 20.2-21.9s after the previous one (20.2, 21.9, 21.4, 21.7; the others were held
+-- back by Feed on the Weak or Apocalyptic Nightmare). No other cast explains the spread, so it is random:
+-- the bar uses the shortest cooldown and can end up to 1.8s early, never late.
+local BOLT_COOLDOWN = 20.1
 
 local timers = ns.NewCastQueue(mod, {
 	{200050, cast = 5.1}, -- Apocalyptic Nightmare (no bar in the queue, only holds the others back)
@@ -53,7 +53,6 @@ function mod:OnBossEnable()
 end
 
 function mod:OnEngage()
-	boltCount = 0
 	timers:Reset()
 	timers:Start(200185, 6) -- Nightmare Bolt
 	timers:Start(200238, 14.8) -- Feed on the Weak
@@ -158,8 +157,7 @@ do
 	function mod:NightmareBolt(args)
 		self:GetUnitTarget(printTarget, 0.4, args.sourceGUID)
 		timers:CastStart(200185)
-		boltCount = boltCount + 1
-		timers:Start(200185, boltCooldowns[boltCount] or 21.4)
+		timers:Start(200185, BOLT_COOLDOWN)
 	end
 	function mod:WakingNightmareOver(args)
 		self:SecondaryIcon(200185, nil)
