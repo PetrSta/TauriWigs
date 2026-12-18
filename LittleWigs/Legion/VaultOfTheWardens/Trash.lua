@@ -449,7 +449,7 @@ end
 
 --[[ Felsworn Myrmidon ]]--
 function mod:DeafeningScreech(args)
-	self:Message(args.spellId, "Important", self:Ranged() and "Alert", CL.casting:format(args.spellName))
+	self:Message(args.spellId, "Important", "Alert", CL.casting:format(args.spellName)) -- everyone: it interrupts any cast
 	self:MobCast(args.spellId, args.sourceGUID)
 end
 
@@ -517,7 +517,7 @@ end
 
 --[[ Blade Dancer Illianna ]]--
 function mod:DeafeningShout(args)
-	self:Message(args.spellId, "Important", self:Ranged() and "Alert", CL.casting:format(args.spellName))
+	self:Message(args.spellId, "Important", "Alert", CL.casting:format(args.spellName)) -- everyone: it interrupts any cast
 	self:MobCast(args.spellId, args.sourceGUID)
 end
 
