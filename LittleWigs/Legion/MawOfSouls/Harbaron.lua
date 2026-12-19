@@ -27,10 +27,11 @@ local timers = ns.NewCastQueue(mod, {
 	{194216, cast = 2.4}, -- Cosmic Scythe, Tauri: next cast 2.4-2.5 after its start
 })
 
--- Tauri: a Servitor that comes due during Fragment (cast + channel) is not delayed but lost,
--- the next one comes a full cooldown later
+-- Tauri: a Servitor that comes due during Fragment (cast + channel) or during the Nether Rip
+-- cast is not delayed but lost, the next one comes a full cooldown later
 local SERVITOR_COOLDOWN = 19 -- Tauri: 19.0-19.1
 local FRAGMENT_CAST, FRAGMENT_END = 3.1, 6.2
+local RIP_CAST = 0.9
 local servitorDue = 0 -- when the cooldown of Summon Shackled Servitor is over
 
 -- If the Servitor comes due during a Fragment that starts in `fragmentIn` seconds: move
@@ -38,9 +39,22 @@ local servitorDue = 0 -- when the cooldown of Summon Shackled Servitor is over
 local function skipServitor(fragmentIn)
 	local intoFragment = servitorDue - GetTime() - fragmentIn
 	if intoFragment < 0 or intoFragment > FRAGMENT_END then return end
-	-- Tauri: 19.0 after the lost one when that was due during the channel, 21.0 during the cast
-	servitorDue = servitorDue + SERVITOR_COOLDOWN + (intoFragment < FRAGMENT_CAST and 1.9 or 0)
+	if intoFragment < FRAGMENT_CAST then
+		-- Tauri: 21.0-21.2 after the Fragment start when it was lost during the cast
+		servitorDue = GetTime() + fragmentIn + 21
+	else
+		servitorDue = servitorDue + SERVITOR_COOLDOWN -- Tauri: 19.0 after the lost one
+	end
 	return true
+end
+
+-- Start the Servitor bar for servitorDue, past the Fragment it would be lost to
+local function servitorBar()
+	local fragment = timers:TimeLeft(194325)
+	if fragment and servitorDue - GetTime() - fragment >= 1 then -- closer than that either can come first
+		skipServitor(fragment)
+	end
+	timers:Start(194231, servitorDue - GetTime())
 end
 
 --------------------------------------------------------------------------------
@@ -100,17 +114,18 @@ do
 				-- after it, 7.4-8.0 in total. Not in the queue's `delays`: their cooldowns often end
 				-- together, and the bar must not be pushed back before we know which one came first
 				timers:Start(194325, 4.8)
-				fragment = timers:TimeLeft(194325)
 			end
-			if fragment and SERVITOR_COOLDOWN - fragment >= 1 then -- closer than that either can come first
-				skipServitor(fragment)
-			end
-			timers:Start(spellId, servitorDue - GetTime())
+			servitorBar()
 			self:Message(spellId, "Attention", "Info", CL.incoming:format(self:SpellName(spellId)))
 		elseif spellId == 194668 then -- Nether Rip
 			prevCast = castGUID
 			timers:CastStart(spellId)
 			timers:Start(spellId, 15.9) -- Tauri: 15.9-16.1
+			local servitorIn = servitorDue - GetTime()
+			if servitorIn > -0.5 and servitorIn < RIP_CAST then -- Tauri: due 0.5 after the Rip start was lost
+				servitorDue = servitorDue + SERVITOR_COOLDOWN
+				servitorBar()
+			end
 		end
 	end
 end
