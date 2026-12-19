@@ -67,8 +67,8 @@ local cooldowns = {
 		[196027] = 24.5, -- Aqua Spout (25.0; 26.4 after a Polymorph)
 	},
 	[98173] = {
-		[196870] = 36, -- Storm (36.8, 36.7; 19.7 when it was interrupted, see MobInterrupted)
-		[192706] = 24, -- Arcane Bomb (26.3, 36.9, both right after a Storm: the real value is between 20.6 and 26.3)
+		[196870] = 36, -- Storm (36.8, 36.7, 37.0; 39.9 when the cast was interrupted; 19.7, 20.2 when the channel was, see MobInterrupted)
+		[192706] = 20, -- Arcane Bomb (20.0, 20.1; 25.5, 26.3, 36.9 when it waited for a Storm)
 	},
 	[100248] = {
 		[196027] = 18, -- Aqua Spout (18.2-20.5)
@@ -336,7 +336,8 @@ do
 	end
 
 	-- The cast that delayed the other abilities is over early
-	function mod:MobInterrupted(guid, spellId)
+	-- channel = the mob was channeling it (its aura was removed), not still casting it
+	function mod:MobInterrupted(guid, spellId, channel)
 		if not mobBars[guid] then return end
 		local now = GetTime()
 		for key in next, cooldowns[self:MobId(guid)] do
@@ -345,7 +346,9 @@ do
 				self:MobBar(key, guid, bar.base - now, bar.missed)
 			end
 		end
-		if spellId == 196870 and self:MobId(guid) == 98173 then -- Mystic Ssa'veh: Storm comes back ~18s sooner (19.7 once)
+		-- Mystic Ssa'veh: a Storm stopped during the channel comes back ~18s sooner (19.7, 20.2 after the last one).
+		-- Interrupted during the 1.5s cast, it keeps its full cooldown (39.9).
+		if channel and spellId == 196870 and self:MobId(guid) == 98173 then
 			local bar = mobBars[guid][spellId]
 			if bar and bar.due - now > 24 then -- not at the end of the channel
 				self:MobBar(spellId, guid, bar.due - 18 - now)
@@ -404,7 +407,7 @@ function mod:Interrupted(args)
 end
 
 function mod:StormRemoved(args)
-	self:MobInterrupted(args.destGUID, args.spellId)
+	self:MobInterrupted(args.destGUID, args.spellId, true)
 end
 
 function mod:MagicBinding(args)
