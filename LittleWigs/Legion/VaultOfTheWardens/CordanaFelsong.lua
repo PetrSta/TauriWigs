@@ -15,19 +15,11 @@ mod.engageId = 1818
 
 local warnedForStealLight = nil
 local warnedForCreepingDoom = nil
-local glaiveCount = 0
 local lightStolen = nil -- the Avatar of Shadow is up and Cordana is gone
 local pausedTimers = nil -- [key] = time left on the bar when Cordana stopped casting (can be negative)
 
 local MobsMarks = { [8] = true, [7] = true, [6] = true, [5] = true }
 local MobsMarked = {}
-
--- Detonating Moonglaive cooldowns by cast count, without the time other casts and the pauses add.
--- Where a cast in progress hid the end of the cooldown the value is inside the possible range.
-local glaiveCooldowns = {
-	7.1, 7.2, 7.2, 9.9, 8.3, 9.5, 9, 8.3, 7.5, 8, 8.2, 9.6, 9.6, 7.2, 9.2, -- 9th: Steal Light, 14th: first Creeping Doom
-	7.6, 9, 9.6, 9.6, 7.8, 7.2, 9.1, 9.5, 8, 7.3, 9.7, 7.8, 10.1, 8.8,
-}
 
 -- the queue passes no icon and "kick_combo" is not a spell id
 local bars = {
@@ -117,7 +109,6 @@ function mod:OnEngage()
 	timers:Reset()
 	pausedTimers = nil
 	lightStolen = nil
-	glaiveCount = 0
 	timers:Start(197513, 6.9) -- Detonating Moonglaive, Tauri: 6.9
 	timers:Start("kick_combo", 7.9, L.kick_combo) -- Tauri: 7.9
 	timers:Start(213583, 10.9) -- Deepening Shadows, Tauri: 11.0
@@ -166,10 +157,9 @@ local function resumeTimers()
 end
 
 function mod:DetonatingMoonglaive(args)
-	glaiveCount = glaiveCount + 1
 	self:Message(args.spellId, "Important", "Alert")
 	timers:CastStart(args.spellId)
-	timers:Start(args.spellId, glaiveCooldowns[glaiveCount] or 7.2) -- Tauri: 7.2 - 10.2, shortest one when the fight goes on longer than the log
+	timers:Start(args.spellId, 7) -- Tauri: random, 7.1-10.1 without the time other casts and the pauses add: shortest one
 end
 
 function mod:StolenLight(args)
