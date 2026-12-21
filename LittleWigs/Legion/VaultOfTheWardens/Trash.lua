@@ -50,7 +50,7 @@ local cooldowns = {
 	[193069] = {28, 2}, -- Nightmares (28.0-28.1)
 	[193607] = {12, 2}, -- Double Strike (12.0-12.1)
 	[191767] = {15, 2}, -- Swoop (15.0-15.1)
-	[193610] = {12.5, 2}, -- Fel Detonation (12.5-12.7)
+	[193610] = {12.5, 5}, -- Fel Detonation (12.5-12.7), the first one after Metamorphosis can come 4.1s after its bar
 	[191735] = {13, 2}, -- Deafening Screech (12.9-13.1)
 	[196796] = {24, 2}, -- Fel Gaze (23.9-24.2)
 	[194037] = {7, 2}, -- Mortar (6.9-7.2)
@@ -67,6 +67,7 @@ local uniqueMobs = { -- only one of them: no number in the bar text
 }
 
 local mobBars = {} -- [GUID] = {[key] = {text, due, count, missed, timer}}, exists from the pull until we leave combat
+local deadMobs = {} -- [GUID] = true: the DoTs of a dead mob can tick after we left combat, they are no new pull
 
 --------------------------------------------------------------------------------
 -- Localization
@@ -142,6 +143,7 @@ end
 function mod:OnBossEnable()
 	self:RegisterMessage("BigWigs_OnBossEngage", "Disable")
 	mobBars = {}
+	deadMobs = {}
 
 	-- pull detection for the first-cast bars
 	self:Log("SWING_DAMAGE", "PullDamage", "*")
@@ -314,6 +316,16 @@ do
 		end
 	end
 
+	-- The mob started a cast that makes it lose an ability coming due during it, and the cooldown keeps
+	-- running: the next cast comes a full cooldown after the lost one
+	function mod:SkipMobBar(key, guid, castTime)
+		local bar = mobBars[guid] and mobBars[guid][key]
+		if bar and bar.due - GetTime() < castTime then
+			local count = bar.count + 1
+			self:MobBar(key, guid, bar.due + getCooldown(key, count) - GetTime(), count, bar.missed)
+		end
+	end
+
 	function mod:StopMobBar(key, guid)
 		local bar = mobBars[guid] and removeBar(self, guid, key)
 		if bar then
@@ -323,7 +335,7 @@ do
 
 	-- elapsed = how long the mob has been in combat already
 	function mod:CheckPull(guid, elapsed)
-		if not guid or mobBars[guid] then return end
+		if not guid or mobBars[guid] or deadMobs[guid] then return end
 		local timers = pullTimers[self:MobId(guid)]
 		if timers then
 			for i = 1, #timers do
@@ -334,11 +346,11 @@ do
 
 	function mod:MobDied(args)
 		local guid = args.destGUID
+		deadMobs[guid] = true
 		if not mobBars[guid] then return end
 		for key in next, cooldowns do
 			self:StopMobBar(key, guid)
 		end
-		-- the entry stays until we leave combat: DoTs of a dead mob must not count as a new pull
 	end
 
 	function mod:OutOfCombat()
@@ -402,8 +414,10 @@ end
 
 function mod:GlayviannaMetamorphosis(args)
 	self:StopMobBar(191767, args.sourceGUID) -- Swoop isn't used anymore
-	self:MobBar(193607, args.sourceGUID, 13.2) -- Double Strike, Tauri: 13.3
-	self:MobBar(193610, args.sourceGUID, 20) -- Fel Detonation, Tauri: 20.1
+	-- Tauri: Double Strike keeps its cooldown, and one that comes due during the 1.2s cast is lost
+	-- (66.6 -> 78.6 with Metamorphosis at 71.6; 66.0 -> 90.8 with Metamorphosis at 77.5)
+	self:SkipMobBar(193607, args.sourceGUID, 1.2)
+	self:MobBar(193610, args.sourceGUID, 16) -- Fel Detonation, Tauri: 16.4, 20.1 (random?)
 end
 
 do
