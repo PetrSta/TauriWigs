@@ -38,7 +38,7 @@ do
 	if releaseType == REPO then
 		releaseString = L.sourceCheckout:format(BIGWIGS_VERSION)
 	elseif releaseType == RELEASE then
-		releaseString = L.officialRelease:format(BIGWIGS_VERSION, "|cff00ff00Modded by|r |cFFA330C9Lubos|r")
+		releaseString = L.officialRelease:format(BIGWIGS_VERSION, "|cff00ff00Modded by|r |cFFA330C9Lubos|r, |cff00ff00Tested by|r |cFFA330C9Peston|r")
 	elseif releaseType == ALPHA then
 		releaseString = L.alphaRelease:format(BIGWIGS_VERSION, myGitHash)
 	end
