@@ -25,7 +25,7 @@ The original LittleWigs is built for official Blizzard servers, so some modules 
 
 1. Download the project: click **Code → Download ZIP** on the repository page (or use a file from the [Releases](../../releases) page, if one is available).
 2. Extract the archive.
-3. Delete all old BigWigs and LittleWigs folders.
+3. Back up and delete all old BigWigs and LittleWigs folders.
 4. Copy-paste all new BigsWigs and LittleWigs folders into:
 
    ```
