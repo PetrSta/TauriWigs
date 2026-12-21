@@ -222,12 +222,20 @@ end
 -- 1s of each other share one numbered bar.
 do
 	local grace = 3 -- longest time the cast can come after the bar ended (a filler that started just before it is 2.5s)
+	-- A bar shorter than this is not shown: a bar replaced by a new very short one is distracting, so the
+	-- old one ends a bit early instead (like CastQueue.lua does for the bosses)
+	local MIN_LENGTH = 5
+	local MIN_CHANGE = 1 -- a bar on screen is not moved by less than this
+	-- Arc Lightning: a Stormweaver can go 100s without casting it (Lightning Blast instead), with no stun.
+	-- A lost cast doesn't roll over to the next cycle, the bar comes back with its next cast.
+	local noRollOver = {[195109] = true}
 
-	local function stopBar(self, key, text)
+	-- guid: that mob's own bar doesn't count as another mob using the text
+	local function stopBar(self, key, text, guid)
 		local now = GetTime()
-		for _, bars in next, mobBars do
+		for mob, bars in next, mobBars do
 			local bar = bars[key]
-			if bar and bar.text == text and bar.due > now then return end -- another mob still uses it
+			if mob ~= guid and bar and bar.text == text and bar.due > now then return end -- another mob still uses it
 		end
 		self:StopBar(text)
 	end
@@ -251,16 +259,20 @@ do
 		end
 
 		local used = {} -- [text] = when the bar of another mob ends
+		local shown = {} -- [text] = when the bar on screen ends
 		for _, bars in next, mobBars do
 			local bar = bars[key] -- our own bar was removed already
 			if bar then
 				used[bar.text] = math.max(bar.due, used[bar.text] or 0)
+				if bar.ends then
+					shown[bar.text] = bar.ends
+				end
 			end
 		end
 		local free
 		for i = uniqueMobs[self:MobId(guid)] and 0 or 1, 8 do
 			local text = i == 0 and spell or CL.count:format(spell, i)
-			if used[text] and math.abs(used[text] - due) < 1 then
+			if shown[text] and math.abs(shown[text] - due) < 1 then
 				return text, true
 			elseif not used[text] or used[text] < GetTime() then -- unused or ended
 				if not free or text == ownText then
@@ -277,19 +289,42 @@ do
 		local old = removeBar(self, guid, key)
 		local due = GetTime() + length
 		local text, shared = getText(self, guid, key, due, old and old.text)
+		local show = not shared and length >= MIN_LENGTH
 		if old and old.text ~= text then
 			stopBar(self, key, old.text)
+		elseif old and old.ends and not shared and not show then
+			stopBar(self, key, text) -- it would only come back as a very short bar
 		end
 		mobBars[guid][key] = {
 			text = text,
 			due = due,
+			ends = (shared or show) and due or nil, -- when the bar on screen ends, nil = no bar
 			base = base,
 			missed = missed or 0,
 			timer = self:ScheduleTimer("MobCastMissed", length + grace, guid, key),
 		}
-		if not shared then
+		if show then
 			self:CDBar(key, length, text, key)
 		end
+	end
+
+	-- The cast is now expected at `due`: the bar on screen is only restarted when that is worth it
+	local function moveBar(self, guid, key, due, base)
+		local bar = mobBars[guid][key]
+		local now = GetTime()
+		if not bar.ends or math.abs(due - bar.ends) >= MIN_CHANGE then
+			if due - now >= MIN_LENGTH then
+				self:MobBar(key, guid, due - now, bar.missed, base)
+				return
+			elseif bar.ends and due < bar.ends then -- sooner, but too soon for a bar
+				stopBar(self, key, bar.text, guid)
+				bar.ends = nil
+			end
+		end
+		-- the bar stays as it is: it ends a bit early, or there is none
+		bar.due, bar.base = due, base
+		self:CancelTimer(bar.timer)
+		bar.timer = self:ScheduleTimer("MobCastMissed", due - now + grace, guid, key)
 	end
 
 	-- A cast that comes due while the mob is stunned (or silenced, ...) is lost, but the cooldown keeps
@@ -297,7 +332,9 @@ do
 	function mod:MobCastMissed(guid, key)
 		local bar = mobBars[guid] and mobBars[guid][key]
 		if not bar then return end
-		if bar.missed < 3 then
+		if noRollOver[key] then
+			removeBar(self, guid, key)
+		elseif bar.missed < 3 then
 			self:MobBar(key, guid, bar.due + cooldowns[self:MobId(guid)][key] - GetTime(), bar.missed + 1)
 		else -- probably not fighting anymore
 			removeBar(self, guid, key)
@@ -312,7 +349,7 @@ do
 			local left = bar and bar.due - GetTime()
 			-- Filler instead of an ability that is due: that cast is lost. Another ability instead: it is next.
 			if left and key ~= castKey and left < castTime and (castKey or left > (bar.base and 0.3 or 0)) then
-				self:MobBar(key, guid, castTime, bar.missed, bar.base or bar.due)
+				moveBar(self, guid, key, GetTime() + castTime, bar.base or bar.due)
 			end
 		end
 	end
@@ -343,7 +380,7 @@ do
 		for key in next, cooldowns[self:MobId(guid)] do
 			local bar = mobBars[guid][key]
 			if bar and bar.base and bar.base > now then
-				self:MobBar(key, guid, bar.base - now, bar.missed)
+				moveBar(self, guid, key, bar.base)
 			end
 		end
 		-- Mystic Ssa'veh: a Storm stopped during the channel comes back ~18s sooner (19.7, 20.2 after the last one).
@@ -351,7 +388,7 @@ do
 		if channel and spellId == 196870 and self:MobId(guid) == 98173 then
 			local bar = mobBars[guid][spellId]
 			if bar and bar.due - now > 24 then -- not at the end of the channel
-				self:MobBar(spellId, guid, bar.due - 18 - now)
+				moveBar(self, guid, spellId, bar.due - 18)
 			end
 		end
 	end
