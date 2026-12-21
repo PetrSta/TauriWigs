@@ -3,6 +3,7 @@
 -- Module Declaration
 --
 
+local _, ns = ...
 local mod, CL = BigWigs:NewBoss("Naltira", 1516, 1500)
 if not mod then return end
 mod:RegisterEnableMob(98207, 98759, 110966) -- Naltira, Vicious Manafang
@@ -11,14 +12,38 @@ mod.engageId = 1826
 --------------------------------------------------------------------------------
 -- Locals
 --
-local ViciousManafangsCount = 1
-local webCDCount = 1
-local webCount = 1
-local blink = 0
-local blinkCount = 1
-local TangledWebCount = 1
+
+-- Tauri: Blink Strikes and Nether Venom have a 30.0s cooldown, Tangled Web 22.0s.
+-- Tangled Web is cast on time even during a Blink Strikes / Nether Venom (it cuts
+-- them short), and nothing else starts until 6.5-6.7s after its cast start, so
+-- a Blink Strikes / Nether Venom due then comes 6.5s+ after the Tangled Web.
+local timers = ns.NewCastQueue(mod, {
+	{200227, cast = 6.5, unblocked = true}, -- Tangled Web
+	{-12687, cast = 5.8}, -- Blink Strikes (two blinks, 199809 until the last channel ends)
+	{200024, cast = 3.3}, -- Nether Venom (cast twice)
+})
+
+local WEB_CD, WEB_BLOCK = 22, 6.5
+
+-- Start a Blink Strikes / Nether Venom bar, after the Tangled Web it comes due in.
+-- The queue doesn't push a cast due less than 1s after another predicted cast (the
+-- order of two predicted casts can't be told), but Tangled Web always comes on time
+-- (every 22.0s), so a cast due 0.5-0.7s after it is certain to wait (4 of 15 casts in
+-- the log). Without this the bar runs out and then jumps to 6.5s at the Tangled Web.
+local function startTimer(key, length, text)
+	local web = timers:TimeLeft(200227)
+	if web and length >= web then
+		local w = web + WEB_CD * math.floor((length - web) / WEB_CD) -- the last Tangled Web before
+		if length < w + WEB_BLOCK then
+			length = w + WEB_BLOCK
+		end
+	end
+	timers:Start(key, length, text)
+end
+
+local blinkCount = 0 -- blinks in the current Blink Strikes
+local BlinkStrikesCount = 1 -- the next Blink Strikes
 local TangledWebIconCount = 0
-local BlinkStrikesCount = 0
 
 --------------------------------------------------------------------------------
 -- Localization
@@ -39,7 +64,7 @@ function mod:GetOptions()
 	return {
 		-12687, -- Blink Strikes
 		{200040, "FLASH"}, -- Nether Venom
-		{200227, "FLASH"}, -- Nether Venom
+		{200227, "FLASH"}, -- Tangled Web
 		200024, -- Nether Venom
 		{200284, "PROXIMITY"}, -- Tangled Web
 		TangledWebMarker,
@@ -51,101 +76,59 @@ function mod:GetOptions()
 end
 
 function mod:OnBossEnable()
-	self:Log("SPELL_CAST_START", "WebCD", 200227)
+	self:Log("SPELL_CAST_START", "TangledWeb", 200227)
 	self:Log("SPELL_CAST_START", "NetherVenom", 200024)
-	self:Log("SPELL_CAST_SUCCESS", "NetherVenom", 200040)
 	self:Log("SPELL_PERIODIC_DAMAGE", "NetherVenomDamage", 200040)
 	self:Log("SPELL_AURA_APPLIED", "TangledWebApplied", 200284)
 	self:Log("SPELL_AURA_REMOVED", "TangledWebRemoved", 200284)
 	self:Log("SPELL_AURA_APPLIED", "Devour", 211543)
+
+	-- no CLEU events for Blink Strikes and the Vicious Manafang spawns
+	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", nil, "boss1")
+end
+
+local function blinkText(self)
+	return CL.count:format(self:SpellName(-12687), BlinkStrikesCount)
 end
 
 function mod:OnEngage()
-	ViciousManafangsCount = 1
-	webCDCount = 1
-	webCount = 1
-	blink = 1
-	blinkCount = 1
-	TangledWebCount = 1
-	TangledWebIconCount = 0
+	blinkCount = 0
 	BlinkStrikesCount = 1
+	TangledWebIconCount = 0
 
-	self:CDBar(-12687, 15.7, CL.count:format(self:SpellName(-12687), BlinkStrikesCount)) -- Blink Strikes
-	self:CDBar("vicious_manafang", 34, L.vicious_manafang, L.vicious_manafang_icon) -- Vicious Manafang
-	self:ScheduleTimer("CDBar", 34, 211543, 12)
-	self:ScheduleTimer("ViciousManafangs", 34)
-	self:CDBar(200040, 25.3) -- Nether Venom
-	self:CDBar(200284, 35) -- Tangled Web
-	
-
-	-- no CLEU event for Blink Strikes
-	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "BlinkStrikes", "boss1")
-	self:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "BlinkStrikes", "boss1")
+	timers:Reset()
+	timers:Start(-12687, 15.7, blinkText(self)) -- Blink Strikes (15.8)
+	timers:Start(200024, 24.5) -- Nether Venom (24.7)
+	timers:Start(200227, 34.5) -- Tangled Web (34.7)
+	if not self:Normal() then
+		self:Bar("vicious_manafang", 20, L.vicious_manafang, L.vicious_manafang_icon) -- Vicious Manafang (20.1)
+	end
 end
 
 --------------------------------------------------------------------------------
 -- Event Handlers
 --
 
-function mod:WebCD(args)
-	webCDCount = webCDCount + 1
-	if webCDCount == 2 then
-		self:CDBar(200227, 25.57)
-	elseif webCDCount == 3 then
-		self:CDBar(200227, 23.79)
-		self:CDBar(200024, 29)
-	else
-		self:CDBar(200227, 30.00)
-	end
-	self:Message(args.spellId, "Urgent", "Long")
-end
-
-function mod:BlinkStrikes(_, spellName, _, _, spellId)
-	if spellId == 199810 and blink == 1 then -- UNIT_SPELLCAST_SUCCEEDED
-		blinkCount = 1
-		self:Message(-12687, "Urgent", "Alert", CL.count:format(spellName, blinkCount))
-		blink = blink + 1
-	elseif spellId == 199811 and blink == 2 then -- UNIT_SPELLCAST_CHANNEL_START
-		local target = self:UnitName("boss1target")
-		blinkCount = blinkCount + 1
-		blink = blink + 1
-	elseif spellId == 199810 and blink == 3 then -- UNIT_SPELLCAST_SUCCEEDED
-		self:Message(-12687, "Urgent", "Alert", CL.count:format(spellName, blinkCount))
-		blinkCount = 1
-		blink = blink + 1
-	elseif spellId == 199811 and blink == 4 then -- UNIT_SPELLCAST_CHANNEL_START
-		local target = self:UnitName("boss1target")
-		blinkCount = blinkCount + 1
-		blink = 1
+function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, spellName, _, _, spellId)
+	if spellId == 199809 then -- Blink Strikes starts (199810 is each of its two blinks)
+		self:StopBar(blinkText(self))
+		timers:CastStart(-12687)
+		blinkCount = 0
 		BlinkStrikesCount = BlinkStrikesCount + 1
-		self:CDBar(-12687, 24.2, CL.count:format(self:SpellName(-12687), BlinkStrikesCount))
+		startTimer(-12687, 30, blinkText(self)) -- Tauri: 30.0, later after a Tangled Web
+	elseif spellId == 199810 then -- Blink Strikes: blink
+		blinkCount = blinkCount + 1
+		self:Message(-12687, "Urgent", "Alert", CL.count:format(spellName, blinkCount))
+	elseif spellId == 220788 then -- Heroic Add Spawner: a Vicious Manafang, every 20.0s
+		self:Message("vicious_manafang", "Attention", self:Tank() and "Info", CL.spawned:format(self:SpellName(L.vicious_manafang)), false)
+		self:Bar("vicious_manafang", 20, L.vicious_manafang, L.vicious_manafang_icon)
 	end
 end
 
-function mod:ViciousManafangs()
-	ViciousManafangsCount = ViciousManafangsCount + 1
-	if ViciousManafangsCount == 2 then
-		self:ScheduleTimer("ViciousManafangs", 21)
-		self:Bar("vicious_manafang", 21, L.vicious_manafang, L.vicious_manafang_icon)
-		self:ScheduleTimer("CDBar", 21, 211543, 12)
-	elseif ViciousManafangsCount == 3 then
-		self:ScheduleTimer("ViciousManafangs", 21)
-		self:Bar("vicious_manafang", 21, L.vicious_manafang, L.vicious_manafang_icon)
-		self:ScheduleTimer("CDBar", 21, 211543, 12)
-	elseif ViciousManafangsCount == 4 then
-		self:ScheduleTimer("ViciousManafangs", 28.5)
-		self:Bar("vicious_manafang", 28, L.vicious_manafang, L.vicious_manafang_icon)
-		self:ScheduleTimer("CDBar", 28.5, 211543, 12)
-	elseif ViciousManafangsCount == 5 then
-		self:ScheduleTimer("ViciousManafangs", 25)
-		self:Bar("vicious_manafang", 25, L.vicious_manafang, L.vicious_manafang_icon)
-		self:ScheduleTimer("CDBar", 25, 211543, 12)
-	else
-		self:ScheduleTimer("ViciousManafangs", 30)
-		self:Bar("vicious_manafang", 30, L.vicious_manafang, L.vicious_manafang_icon)
-		self:ScheduleTimer("CDBar", 30, 211543, 12)
-	end
-	self:Message("vicious_manafang", "Attention", self:Tank() and "Info", CL.spawned:format(self:SpellName(L.vicious_manafang)), false)
+function mod:TangledWeb(args)
+	self:Message(args.spellId, "Urgent", "Long")
+	timers:CastStart(args.spellId)
+	timers:Start(args.spellId, 22) -- Tauri: 21.9-22.1
 end
 
 function mod:Devour(args)
@@ -170,7 +153,6 @@ do
 		targets[#targets+1] = args.destName
 		if #targets == 1 then
 			self:ScheduleTimer(printTarget, 0.1, self, args.spellId)
-			webCount = webCount + 1
 		end
 		if self:Me(args.destGUID) then
 			isOnMe = true
@@ -197,10 +179,11 @@ do
 	local prev = 0
 	function mod:NetherVenom(args)
 		local t = GetTime()
-		if t-prev > 5 then
+		if t-prev > 5 then -- cast twice, 2.1s apart (once when a Tangled Web cuts it short)
 			prev = t
 			self:Message(args.spellId, "Urgent")
-			self:CDBar(args.spellId, 30)
+			timers:CastStart(args.spellId)
+			startTimer(args.spellId, 30) -- Tauri: 30.0, later after a Tangled Web
 		end
 	end
 end
