@@ -15,18 +15,21 @@ mod.engageId = 1810
 local max = math.max
 local addCount = 1
 local lastReinforcements = 0
+local throwSpearCount = 1
+-- Tauri: the boss tries Throw Spear every 15s (right after the cast in progress, if any), but some tries give no
+-- cast and nothing in the log shows why (not melee range, not a cast, not the adds). One pull, casts from the pull:
+-- 42.8, 60.6, 75.5, 90.6, 105.6, 171.8 = tries 1-2 and 8-10 gave nothing. Cooldown after the 1st, 2nd, ... cast:
+local throwSpearCooldowns = {15, 15, 15, 15, 60}
 -- Tauri: the boss casts these one after another, a spell that comes off cooldown
 -- during another cast waits for it (Crashing Wave -> Impaling Spear -> Call Reinforcements)
 local timers = ns.NewCastQueue(mod, {
-	{191900, cast = 2.6, delays = {[192094] = 3.3, [196563] = 3.3}}, -- Crashing Wave (2.5s cast, Impaling Spear starts 3.3s after it)
+	{191900, cast = 2.6, delays = {[192094] = 3.3, [192131] = 8.4, [196563] = 3.3}}, -- Crashing Wave (2.5s cast, Impaling Spear starts 3.3s after it, a waiting Throw Spear after that: 6 of 6 in the log)
 	{192094, cast = 5.1}, -- Impaling Spear (5s cast)
-	{192131, cast = 3, uncertain = true}, -- Throw Spear (instant, nothing else for 3s; 5 of 11 expected ones were never cast)
+	{192131, cast = 3}, -- Throw Spear (instant, nothing else for 3s)
 	{196563, cast = 2}, -- Call Reinforcements (2s cast)
 })
 
--- Tauri: the boss tries to cast Throw Spear every 15s (right after the cast in progress, if any).
--- Some tries give no cast (reason not visible in the log), then the next one comes 15s later.
--- Pull to cast in the log: 42.8, 60.6, 75.5, 90.6, 105.6, 171.8, this rule fits them all.
+-- A Throw Spear that doesn't come when the table says: the next try is 15s later
 local function RollThrowSpear(grace)
 	local left = timers:TimeLeft(192131)
 	if left and left < -grace then
@@ -84,11 +87,12 @@ end
 function mod:OnEngage()
 	addCount = 1
 	lastReinforcements = 0
+	throwSpearCount = 1
 	timers:Reset()
 	timers:Start(191900, self:Normal() and 31 or 25) -- Crashing Wave, m: 25.1
 	timers:Start(192094, self:Normal() and 35 or 28) -- Impaling Spear, m: 28.4 (right after Crashing Wave)
-	timers:Start(192131, 10.9) -- Throw Spear, first try between 10.1 and 12.8 (worked out from the later casts, it gave no cast in the log)
-	self:ScheduleTimer("CheckThrowSpear", 11.4)
+	timers:Start(192131, 42.5) -- Throw Spear, m: 42.8 (the first two tries gave no cast)
+	self:ScheduleTimer("CheckThrowSpear", 43)
 	if self:Normal() then
 		self:CDBar(192072, 5) -- Call Reinforcements
 	else
@@ -123,7 +127,8 @@ end
 
 function mod:ThrowSpearCast(args)
 	timers:CastStart(args.spellId)
-	timers:Start(args.spellId, 15) -- Tauri m: 14.9-15.1, or right after the cast in progress
+	timers:Start(args.spellId, throwSpearCooldowns[throwSpearCount] or 15) -- Tauri m: 14.9-15.1, or right after the cast in progress
+	throwSpearCount = throwSpearCount + 1
 end
 
 function mod:CheckThrowSpear()
