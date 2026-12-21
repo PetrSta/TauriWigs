@@ -136,7 +136,7 @@ function queue:Resolve()
 	local free = max(self.busyUntil, now) -- earliest time the next cast can start
 	-- cooldown end of the predicted cast that sets `free`, nil when the caster is really casting or
 	-- that cast was pushed back itself (then the order is certain)
-	local blockerDue
+	local blockerDue, blockerUnblocked
 	wipe(pending)
 	wipe(freeFor) -- earliest time an ability with a `delays` entry can start
 	for key, untilTime in next, self.busyFor do
@@ -162,11 +162,18 @@ function queue:Resolve()
 		end
 		local key = tremove(pending, best)
 		local due = self.due[key]
+		-- When the order of two casts can't be told, the abilities waiting behind them still wait for both:
+		-- they start after the second one in either order (unless the other one is `unblocked`: cast first,
+		-- this one doesn't delay it)
+		local chainStart = bestStart
 		if bestStart > due and blockerDue and abs(due - blockerDue) < AMBIGUOUS then
 			-- two predicted casts this close can come in either order (bars are rounded down):
 			-- don't push this one past the other, the real cast start corrects it. A cast that
 			-- is really in progress still delays it.
 			bestStart = max(due, self.busyUntil, self.busyFor[key] or 0)
+			if blockerUnblocked then
+				chainStart = bestStart
+			end
 		end
 		self.shown[key] = bestStart
 		local bar = self.bar[key]
@@ -176,11 +183,12 @@ function queue:Resolve()
 		end
 		local spell = self.spells[key]
 		if not spell.uncertain then -- an uncertain cast may come later: don't push the others for it
-			free = max(free, bestStart + spell.cast)
+			free = max(free, chainStart + spell.cast)
 			blockerDue = bestStart <= due and due or nil
+			blockerUnblocked = spell.unblocked
 			if spell.delays then
 				for other, delay in next, spell.delays do
-					freeFor[other] = max(freeFor[other] or 0, bestStart + delay)
+					freeFor[other] = max(freeFor[other] or 0, chainStart + delay)
 				end
 			end
 		end
