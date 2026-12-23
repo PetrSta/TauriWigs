@@ -41,7 +41,7 @@ local mobCollector = {}
 local pullTimers = {
 	[106059] = {{211115, 3.5}}, -- Warp Shade: Phase Breach or Parallel Dimension (4.0 after the pull, 1.9 after its first swing)
 	[98759] = {{211543, 6}}, -- Vicious Manafang: Devour (6.3 after the pull, 5.4-7.9 after its first swing)
-	[105651] = {{211771, 2.9}, {211775, 2.9}}, -- Dreadborne Seer: Prophecies of Doom or Eye of the Beast (3.0 after the pull)
+	[105651] = {{211771, 2.9}}, -- Dreadborne Seer: Prophecies of Doom or Eye of the Beast (3.0 after the pull)
 	[98770] = {{211756, 12}}, -- Wrathguard Felblade: Searing Wound (13.0 after the pull, 9.9 after its first swing)
 }
 
@@ -50,8 +50,7 @@ local cooldowns = {
 	[211115] = {7.8, 2}, -- Phase Breach: Warp Shade casts Phase Breach or Parallel Dimension every 8s (7.8-8.3)
 	[211000] = {5.9, 2}, -- Nether Wound (6.0-6.1, right after an Arcane Barrier channel)
 	[211543] = {30, 2}, -- Devour (30.0-30.2)
-	[211771] = {5.9, 2}, -- Prophecies of Doom: next Prophecies or Eye 9s after Prophecies, 6s after Eye (8.9-9.2, 5.9-6.1)
-	[211775] = {5.9, 2}, -- Eye of the Beast: same cast cycle as Prophecies of Doom
+	[211771] = {5.9, 2}, -- Prophecies of Doom or Eye of the Beast: 9s after Prophecies, 6s after Eye (8.9-9.2, 5.9-6.1)
 	[211756] = {5.9, 1.5}, -- Searing Wound (Felstep every 6.0-6.1, after a Fel Strike in progress)
 }
 
@@ -74,6 +73,7 @@ if L then
 	L.blade = "Wrathguard Felblade"
 	L.seer = "Dreadborne Seer"
 	L.chaosbringer = "Eredar Chaosbringer"
+	L.prophecies_or_eye = "Prophecies / Eye" -- Dreadborne Seer: Prophecies of Doom or Eye of the Beast
 	L.warmup_trigger = "My, my... Someone has made quite a mess down here. It has been too long since we purged these catacombs of refuse. It appears we have a rat infestation."
 end
 
@@ -228,7 +228,7 @@ do
 
 	-- returns the bar text and true when a packmate's bar already shows this cast
 	local function getText(self, guid, key, due, ownText)
-		local spell = self:SpellName(key)
+		local spell = key == 211771 and L.prophecies_or_eye or self:SpellName(key)
 		local unit = self:GetUnitIdByGUID(guid)
 		local raidIndex = unit and GetRaidTargetIndex(unit)
 		if raidIndex and raidIndex > 0 then
@@ -479,22 +479,16 @@ do
 	end
 	function mod:EyeoftheBeast(args)
 		self:GetUnitTarget(printTarget, 0.1, args.sourceGUID)
-		self:SeerCast(args.sourceGUID, 5.9)
+		self:MobCast(211771, args.sourceGUID, 5.9) -- the shared bar, see PropheciesofDoom
 	end
 end
 
+-- The Seer casts Prophecies of Doom or Eye of the Beast at random: the next one comes 9s after
+-- Prophecies and 6s after Eye. One bar for both, under the Prophecies of Doom option.
 function mod:PropheciesofDoom(args)
 	self:Message(args.spellId, "Urgent", "Warning", CL.casting:format(args.spellName))
-	self:SeerCast(args.sourceGUID, 8.9)
+	self:MobCast(args.spellId, args.sourceGUID, 8.9)
 end
-
--- The Seer casts Prophecies of Doom or Eye of the Beast (no telling which): the next one comes 9s
--- after Prophecies and 6s after Eye, so both bars show the next cast
-function mod:SeerCast(guid, length)
-	self:MobCast(211771, guid, length)
-	self:MobCast(211775, guid, length)
-end
-
 
 function mod:EyeoftheVortex(args)
 	self:Message(211007, "Urgent", "Banana Peel Slip", CL.casting:format(self:SpellName(211007)))
