@@ -61,6 +61,7 @@ BigWigs:AddSounds("Portal Keeper Hasabel", {
 	[246929] = "Info",
 	[255805] = "Alarm",
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Eonar the Life-Binder", {
@@ -85,6 +86,7 @@ BigWigs:AddSounds("Imonar the Soulhunter", {
 	[250255] = "Alarm",
 	[254244] = {"Alarm","Alert"},
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Kin'garoth", {
@@ -108,6 +110,7 @@ BigWigs:AddSounds("Varimathras", {
 	[244042] = "Alarm",
 	[244094] = {"Info","Warning"},
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("The Coven of Shivarra", {
@@ -124,6 +127,7 @@ BigWigs:AddSounds("The Coven of Shivarra", {
 	[253650] = "Alert",
 	["stages"] = "Long",
 	["torment_of_the_titans"] = {"Info","Warning"},
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Aggramar", {
@@ -140,6 +144,7 @@ BigWigs:AddSounds("Aggramar", {
 	[255061] = "Warning",
 	["stages"] = "Long",
 	["track_ember"] = "Info",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Argus the Unmaker", {
@@ -170,6 +175,7 @@ BigWigs:AddSounds("Argus the Unmaker", {
 	[258834] = "Info",
 	[258838] = {"Alarm","Alert","Warning"},
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Antorus Trash", {

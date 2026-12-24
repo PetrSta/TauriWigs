@@ -8,6 +8,7 @@ BigWigs:AddSounds("Skorpyron", {
 	[204459] = "Info",
 	[204471] = "Alert",
 	[204744] = "Alert",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Chronomatic Anomaly", {
@@ -22,6 +23,7 @@ BigWigs:AddSounds("Chronomatic Anomaly", {
 	[212099] = "Info",
 	[219815] = "Alert",
 	["stages"] = "Info",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Trilliax", {
@@ -37,6 +39,7 @@ BigWigs:AddSounds("Trilliax", {
 	[215062] = "Alarm",
 	[215066] = "Long",
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Spellblade Aluriel", {
@@ -61,6 +64,7 @@ BigWigs:AddSounds("Spellblade Aluriel", {
 	[230414] = "Alert",
 	[230901] = "Info",
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Tichondrius", {
@@ -75,6 +79,7 @@ BigWigs:AddSounds("Tichondrius", {
 	[216027] = "Alert",
 	[216040] = "Warning",
 	["adds"] = "Alert",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Krosus", {
@@ -115,6 +120,7 @@ BigWigs:AddSounds("Star Augur Etraeus", {
 	[214335] = "Warning",
 	[216909] = "Alarm",
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Grand Magistrix Elisande", {
@@ -136,6 +142,7 @@ BigWigs:AddSounds("Grand Magistrix Elisande", {
 	["expedient_elemental"] = "Info",
 	["recursive_elemental"] = "Info",
 	["stages"] = {"Info","Long"},
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Gul'dan", {
@@ -173,6 +180,7 @@ BigWigs:AddSounds("Gul'dan", {
 	["manifest"] = "Alert",
 	["nightorb"] = "Alert",
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Nighthold Trash", {

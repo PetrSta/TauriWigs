@@ -136,8 +136,8 @@ end
 
 function mod:Warmup(event, msg)
 	if msg == L.warmup_trigger then
-		self:Bar(227480, 30, L.warmup_text, "spell_fire_playingwithfire")
-		self:Message(227480, "Attention", "Info")
+		self:Bar("warmup", 30, L.warmup_text, "spell_fire_playingwithfire")
+		self:Message("warmup", "Attention", "Info", L.warmup_text, "spell_fire_playingwithfire")
 	end
 end
 

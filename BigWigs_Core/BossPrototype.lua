@@ -1595,6 +1595,26 @@ end
 -- @section messages
 --
 
+local soundNames = { -- XXX temp
+	["long"] = "Long",
+	["info"] = "Info",
+	["alert"] = "Alert",
+	["alarm"] = "Alarm",
+	["warning"] = "Warning",
+}
+
+-- Play the sound of a message. Only the SOUND flag of the option decides, not MESSAGE.
+local function playMessageSound(self, key, sound, onMe)
+	if sound and checkFlag(self, key, C.SOUND) then
+		sound = soundNames[sound] or sound
+		if hasVoice and checkFlag(self, key, C.VOICE) then
+			self:SendMessage("BigWigs_Voice", self, key, sound, onMe)
+		else
+			self:SendMessage("BigWigs_Sound", self, key, sound)
+		end
+	end
+end
+
 --- Cancel a delayed message.
 -- @string text the text of the message to cancel
 function boss:CancelDelayedMessage(text)
@@ -1614,7 +1634,7 @@ end
 -- @param[opt] icon the message icon (spell id or texture name)
 -- @string[opt] sound the message sound
 function boss:DelayedMessage(key, delay, color, text, icon, sound)
-	if checkFlag(self, key, C.MESSAGE) then
+	if checkFlag(self, key, C.MESSAGE) or (sound and checkFlag(self, key, C.SOUND)) then
 		self:CancelDelayedMessage(text or key)
 		if not self.scheduledMessages then self.scheduledMessages = {} end
 		self.scheduledMessages[text or key] = self:ScheduleTimer("Message", delay, key, color, sound, text, icon or false)
@@ -1638,14 +1658,8 @@ function boss:Message(key, color, sound, text, icon)
 
 		local isEmphasized = band(self.db.profile[key], C.EMPHASIZE) == C.EMPHASIZE
 		self:SendMessage("BigWigs_Message", self, key, textType == "string" and text or spells[text or key], color, icon ~= false and icons[icon or textType == "number" and text or key], isEmphasized)
-		if sound then
-			if hasVoice and checkFlag(self, key, C.VOICE) then
-				self:SendMessage("BigWigs_Voice", self, key, sound)
-			else
-				self:SendMessage("BigWigs_Sound", self, key, sound)
-			end
-		end
 	end
+	playMessageSound(self, key, sound)
 end
 
 function boss:Message2(key, color, text, icon)
@@ -1736,14 +1750,8 @@ do
 				local isEmphasized = band(self.db.profile[key], C.EMPHASIZE) == C.EMPHASIZE
 				self:SendMessage("BigWigs_Message", self, key, format(L.stack, stack or 1, textType == "string" and text or spells[text or key], coloredNames[player]), color, icon ~= false and icons[icon or textType == "number" and text or key], isEmphasized)
 			end
-			if sound then
-				if hasVoice and checkFlag(self, key, C.VOICE) then
-					self:SendMessage("BigWigs_Voice", self, key, sound)
-				else
-					self:SendMessage("BigWigs_Sound", self, key, sound)
-				end
-			end
 		end
+		playMessageSound(self, key, sound)
 	end
 
 	--- Display a target message.
@@ -1764,34 +1772,28 @@ do
 			local meOnly = checkFlag(self, key, C.ME_ONLY)
 			local onMe = find(list, pName, nil, true)
 			if not onMe then
-				if not checkFlag(self, key, C.MESSAGE) or meOnly then wipe(player) return end
+				if meOnly then wipe(player) return end
 				if not alwaysPlaySound then sound = nil end
-			else
-				if not checkFlag(self, key, C.MESSAGE) and not meOnly then wipe(player) return end
 			end
-			if meOnly or (onMe and #player == 1) then
+			if not checkFlag(self, key, C.MESSAGE) and not meOnly then
+				-- Messages are disabled, only play the sound
+			elseif meOnly or (onMe and #player == 1) then
 				local isEmphasized = band(self.db.profile[key], C.EMPHASIZE) == C.EMPHASIZE or band(self.db.profile[key], C.ME_ONLY_EMPHASIZE) == C.ME_ONLY_EMPHASIZE
 				self:SendMessage("BigWigs_Message", self, key, format(L.you, msg), "blue", texture, isEmphasized)
 			else
 				local isEmphasized = band(self.db.profile[key], C.EMPHASIZE) == C.EMPHASIZE
 				self:SendMessage("BigWigs_Message", self, key, format(L.other, msg, list), color, texture, isEmphasized)
 			end
-			if sound then
-				if hasVoice and checkFlag(self, key, C.VOICE) then
-					self:SendMessage("BigWigs_Voice", self, key, sound)
-				else
-					self:SendMessage("BigWigs_Sound", self, key, sound)
-				end
-			end
+			playMessageSound(self, key, sound)
 			wipe(player)
 		else
 			if not player then
 				if checkFlag(self, key, C.MESSAGE) then
 					local isEmphasized = band(self.db.profile[key], C.EMPHASIZE) == C.EMPHASIZE
 					self:SendMessage("BigWigs_Message", self, key, format(L.other, msg, "???"), color, texture, isEmphasized)
-					if alwaysPlaySound then
-						self:SendMessage("BigWigs_Sound", self, key, sound)
-					end
+				end
+				if alwaysPlaySound then
+					playMessageSound(self, key, sound)
 				end
 				return
 			end
@@ -1799,26 +1801,16 @@ do
 				if checkFlag(self, key, C.MESSAGE) or checkFlag(self, key, C.ME_ONLY) then
 					local isEmphasized = band(self.db.profile[key], C.EMPHASIZE) == C.EMPHASIZE or band(self.db.profile[key], C.ME_ONLY_EMPHASIZE) == C.ME_ONLY_EMPHASIZE
 					self:SendMessage("BigWigs_Message", self, key, format(L.you, msg), "blue", texture, isEmphasized)
-					if sound then
-						if hasVoice and checkFlag(self, key, C.VOICE) then
-							self:SendMessage("BigWigs_Voice", self, key, sound, true)
-						else
-							self:SendMessage("BigWigs_Sound", self, key, sound)
-						end
-					end
 				end
-			else
-				if checkFlag(self, key, C.MESSAGE) and not checkFlag(self, key, C.ME_ONLY) then
+				playMessageSound(self, key, sound, true)
+			elseif not checkFlag(self, key, C.ME_ONLY) then
+				-- Change color and remove sound (if not alwaysPlaySound) when warning about effects on other players
+				if checkFlag(self, key, C.MESSAGE) then
 					local isEmphasized = band(self.db.profile[key], C.EMPHASIZE) == C.EMPHASIZE
-					-- Change color and remove sound (if not alwaysPlaySound) when warning about effects on other players
 					self:SendMessage("BigWigs_Message", self, key, format(L.other, msg, coloredNames[player]), color, texture, isEmphasized)
-					if sound then
-						if alwaysPlaySound and hasVoice and checkFlag(self, key, C.VOICE) then
-							self:SendMessage("BigWigs_Voice", self, key, sound)
-						elseif alwaysPlaySound then
-							self:SendMessage("BigWigs_Sound", self, key, sound)
-						end
-					end
+				end
+				if alwaysPlaySound then
+					playMessageSound(self, key, sound)
 				end
 			end
 		end
@@ -2381,13 +2373,6 @@ function boss:CancelYellCountdown(key)
 end
 
 do
-	local tmp = { -- XXX temp
-		["long"] = "Long",
-		["info"] = "Info",
-		["alert"] = "Alert",
-		["alarm"] = "Alarm",
-		["warning"] = "Warning",
-	}
 	--- Play a sound.
 	-- @param key the option key
 	-- @string sound the sound to play
@@ -2400,21 +2385,21 @@ do
 				if type(player) == "table" then
 					if meOnly then
 						if player[#player] == cpName then
-							self:SendMessage("BigWigs_Sound", self, key, tmp[sound] or sound)
+							self:SendMessage("BigWigs_Sound", self, key, soundNames[sound] or sound)
 						end
 					elseif #player == 1 then
-						self:SendMessage("BigWigs_Sound", self, key, tmp[sound] or sound)
+						self:SendMessage("BigWigs_Sound", self, key, soundNames[sound] or sound)
 					end
 				else
 					if not meOnly or (meOnly and player == pName) then
-						self:SendMessage("BigWigs_Sound", self, key, tmp[sound] or sound)
+						self:SendMessage("BigWigs_Sound", self, key, soundNames[sound] or sound)
 					end
 				end
 			else
 				if hasVoice and checkFlag(self, key, C.VOICE) then
-					self:SendMessage("BigWigs_Voice", self, key, tmp[sound] or sound)
+					self:SendMessage("BigWigs_Voice", self, key, soundNames[sound] or sound)
 				else
-					self:SendMessage("BigWigs_Sound", self, key, tmp[sound] or sound)
+					self:SendMessage("BigWigs_Sound", self, key, soundNames[sound] or sound)
 				end
 			end
 		end

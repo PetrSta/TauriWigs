@@ -6,6 +6,7 @@ BigWigs:AddSounds("Saboteur Kip'tilak", {
 BigWigs:AddSounds("Striker Ga'dok", {
 	[-5660] = "Alert",
 	[106933] = "Alarm",
+	[115458] = "Alert",
 })
 
 BigWigs:AddSounds("Commander Ri'mok", {

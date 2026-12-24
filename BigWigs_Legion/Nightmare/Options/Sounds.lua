@@ -7,6 +7,7 @@ BigWigs:AddSounds("Nythendra", {
 	[204463] = "Warning",
 	[204504] = "Warning",
 	[225943] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Il'gynoth", {
@@ -46,6 +47,7 @@ BigWigs:AddSounds("Ursoc", {
 	[198388] = {"Info","Long"},
 	[204859] = {"Info","Warning"},
 	[205611] = "Alert",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Dragons of Nightmare", {

@@ -10,4 +10,5 @@ BigWigs:AddSounds("Kanrethad Ebonlocke", {
 	[138561] = "Alert",
 	[138564] = "Warning",
 	[139060] = "Warning",
+	["berserk"] = "Alarm",
 })

@@ -7,12 +7,12 @@ BigWigs:AddSounds("Tirathon Saltheril", {
 	[192504] = "Info",
 	[202740] = "Info",
 	[191765] = "Warning",
-	[202913] = "Warning",
+	[202913] = "Alert",
 })
 
 BigWigs:AddSounds("Inquisitor Tormentorum", {
 	[196208] = "Warning",
-	[199918] = "Alert",
+	[199918] = {"Alert","Bam"},
 	[200898] = "Info",
 	[200904] = {"Info","Long","Warning"},
 	[201488] = "Warning",
@@ -28,6 +28,7 @@ BigWigs:AddSounds("Ashgolm", {
 	[192520] = "Long",
 	[192522] = "Alarm",
 	[195187] = "Warning",
+	[192631] = "Alert",
 })
 
 BigWigs:AddSounds("Glazer", {
@@ -45,7 +46,7 @@ BigWigs:AddSounds("Cordana Felsong", {
 	[206567] = {"Alarm","Info"},
 	[213583] = "Alarm",
 	["kick_combo"] = "Warning",
-	[213576] = "Warning",
+	[197513] = "Alert",
 })
 
 BigWigs:AddSounds("Vault of the Wardens Trash", {
@@ -62,7 +63,8 @@ BigWigs:AddSounds("Vault of the Wardens Trash", {
 	[210202] = "Alert",
 	[193565] = "Warning",
 	[191767] = "Warning",
-	[194064] = "Warning",
+	[194064] = {"Bam","Warning"},
 	[194074] = "Warning",
-	[194037] = "Warning",
+	[194037] = "Alarm",
+	[191595] = "Bam",
 })

@@ -89,7 +89,32 @@ local soundOptions = {
 }
 plugin.soundOptions = soundOptions
 
+local addSoundOption
+local customSounds = {}
+local function addModuleSound(sound)
+	for k in next, sounds do
+		if k:lower() == sound:lower() then return end
+	end
+	if not customSounds[sound] then
+		customSounds[sound] = true
+		addSoundOption(sound, sound)
+	end
+end
+
 do
+	-- Modules can use sounds of other addons (e.g. "Bam"), which have no global option
+	local function addModuleSounds(name, key)
+		local module = BigWigs:GetBossModule(name:sub(16), true)
+		local optionSounds = module and module.soundOptions and module.soundOptions[key]
+		if type(optionSounds) == "table" then
+			for _, sound in next, optionSounds do
+				addModuleSound(sound)
+			end
+		elseif optionSounds then
+			addModuleSound(optionSounds)
+		end
+	end
+
 	local function addKey(t, key)
 		if t.type and t.type == "select" then
 			t.arg = key
@@ -107,6 +132,7 @@ do
 		wipe(keyTable)
 		keyTable[1] = name
 		keyTable[2] = key
+		addModuleSounds(name, key)
 		local t = addKey(soundOptions, keyTable)
 		if t.args.countdown then
 			t.args.countdown.disabled = not flags or bit.band(flags, C.COUNTDOWN) == 0
@@ -121,6 +147,58 @@ end
 
 local function updateProfile()
 	db = plugin.db.profile
+end
+
+-- Add the picker of a sound to the "Sound" tab of the abilities
+function addSoundOption(optionKey, optionTitle)
+	soundOptions.args[optionKey] = {
+		name = optionTitle,
+		get = function(info)
+			local name, key = unpack(info.arg)
+			local optionName = info[#info]
+			for i, v in next, soundList do
+				-- If no custom sound exists for this option, fall back to global sound option
+				if v == (db[optionName] and db[optionName][name] and db[optionName][name][key] or db.media[optionName] or optionName) then
+					return i
+				end
+			end
+		end,
+		set = function(info, value)
+			local name, key = unpack(info.arg)
+			local optionName = info[#info]
+			if not db[optionName] then db[optionName] = {} end
+			if not db[optionName][name] then db[optionName][name] = {} end
+			db[optionName][name][key] = soundList[value]
+			-- We don't cleanup/reset the DB as someone may have a custom global sound but wish to use the default sound on a specific option
+		end,
+		hidden = function(info)
+			local name, key = unpack(info.arg)
+			local module = BigWigs:GetBossModule(name:sub(16), true)
+			if not module or not module.soundOptions then -- no module entry? show all sounds
+				return customSounds[info[#info]] or false
+			end
+			local optionSounds = module.soundOptions[key]
+			if not optionSounds then
+				return true
+			end
+			local optionName = info[#info]:lower()
+			if type(optionSounds) == "table" then
+				for _, sound in next, optionSounds do
+					if sound:lower() == optionName then
+						return false
+					end
+				end
+			else
+				return optionName ~= optionSounds:lower()
+			end
+			return true
+		end,
+		type = "select",
+		values = soundList,
+		order = 2,
+		width = "full",
+		itemControl = "DDI-Sound",
+	}
 end
 
 function plugin:OnRegister()
@@ -139,54 +217,7 @@ function plugin:OnRegister()
 			width = "full",
 			itemControl = "DDI-Sound",
 		}
-		soundOptions.args[k] = {
-			name = n,
-			get = function(info)
-				local name, key = unpack(info.arg)
-				local optionName = info[#info]
-				for i, v in next, soundList do
-					-- If no custom sound exists for this option, fall back to global sound option
-					if v == (db[optionName] and db[optionName][name] and db[optionName][name][key] or db.media[optionName]) then
-						return i
-					end
-				end
-			end,
-			set = function(info, value)
-				local name, key = unpack(info.arg)
-				local optionName = info[#info]
-				if not db[optionName] then db[optionName] = {} end
-				if not db[optionName][name] then db[optionName][name] = {} end
-				db[optionName][name][key] = soundList[value]
-				-- We don't cleanup/reset the DB as someone may have a custom global sound but wish to use the default sound on a specific option
-			end,
-			hidden = function(info)
-				local name, key = unpack(info.arg)
-				local module = BigWigs:GetBossModule(name:sub(16), true)
-				if not module or not module.soundOptions then -- no module entry? show all sounds
-					return false
-				end
-				local optionSounds = module.soundOptions[key]
-				if not optionSounds then
-					return true
-				end
-				local optionName = info[#info]:lower()
-				if type(optionSounds) == "table" then
-					for _, sound in next, optionSounds do
-						if sound:lower() == optionName then
-							return false
-						end
-					end
-				else
-					return optionName ~= optionSounds:lower()
-				end
-				return true
-			end,
-			type = "select",
-			values = soundList,
-			order = 2,
-			width = "full",
-			itemControl = "DDI-Sound",
-		}
+		addSoundOption(k, n)
 	end
 end
 

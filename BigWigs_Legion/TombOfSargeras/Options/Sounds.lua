@@ -22,6 +22,7 @@ BigWigs:AddSounds("Demonic Inquisition", {
 	[239401] = "Alarm",
 	[248713] = "Warning",
 	["fixate"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Harjatan the Bludger", {
@@ -34,6 +35,7 @@ BigWigs:AddSounds("Harjatan the Bludger", {
 	[232192] = "Alert",
 	[233429] = "Alarm",
 	[240319] = "Warning",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Mistress Sassz'ine", {
@@ -50,6 +52,7 @@ BigWigs:AddSounds("Mistress Sassz'ine", {
 	[239362] = "Alert",
 	[239436] = "Warning",
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Sisters of the Moon", {
@@ -102,6 +105,7 @@ BigWigs:AddSounds("Maiden of Vigilance", {
 	[241635] = "Alert",
 	[241636] = "Alert",
 	[248812] = "Warning",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Fallen Avatar", {
@@ -122,6 +126,7 @@ BigWigs:AddSounds("Fallen Avatar", {
 	[240728] = "Warning",
 	["energy_leak"] = "Info",
 	["stages"] = {"Info","Long"},
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Kil'jaeden", {
@@ -141,6 +146,7 @@ BigWigs:AddSounds("Kil'jaeden", {
 	[243982] = "Alarm",
 	[244856] = "Alert",
 	["stages"] = "Long",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Tomb of Sargeras Trash", {

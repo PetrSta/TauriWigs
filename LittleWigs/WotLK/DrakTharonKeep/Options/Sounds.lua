@@ -2,6 +2,7 @@
 BigWigs:AddSounds("Novos the Summoner", {
 	[49034] = "Alert",
 	["adds"] = "Alarm",
+	[47346] = "Alert",
 })
 
 BigWigs:AddSounds("King Dred", {

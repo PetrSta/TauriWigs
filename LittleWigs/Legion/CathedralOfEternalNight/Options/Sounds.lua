@@ -7,6 +7,7 @@ BigWigs:AddSounds("Agronox", {
 	[236640] = "Alert",
 	[236650] = {"Alert","Warning"},
 	[238674] = "Alarm",
+	[240061] = "Banana Peel Slip",
 })
 
 BigWigs:AddSounds("Thrashbite the Scornful", {
@@ -16,12 +17,10 @@ BigWigs:AddSounds("Thrashbite the Scornful", {
 })
 
 BigWigs:AddSounds("Domatrax", {
-	[-15076] = "Alarm",
-	[234107] = "Warning",
+	[-15076] = {"Alarm","Long"},
+	[234107] = {"Bike Horn","Omen: Aoogah!"},
 	[236543] = "Alert",
 	[238410] = {"Alert","Warning"},
-	[241622] = "Warning",
-	[238315] = "Warning",
 })
 
 BigWigs:AddSounds("Mephistroth", {
@@ -29,34 +28,32 @@ BigWigs:AddSounds("Mephistroth", {
 	[233196] = {"Alert","Warning"},
 	[233206] = {"Long","Warning"},
 	[234817] = "Alarm",
-	[239525] = "Warning",
+	[234114] = "Long",
 })
 
 BigWigs:AddSounds("Cathedral of Eternal Night Trash", {
 	[236737] = "Alert",
-	[237391] = "Warning",
+	[237391] = "Bam",
 	[237565] = "Long",
-	[238543] = "Warning",
-	[238653] = "Alarm",
+	[238543] = "Bam",
+	[238653] = "Sneeze",
 	[239101] = "Warning",
 	[239232] = "Warning",
 	[239320] = "Warning",
 	[241598] = "Long",
 	[241772] = "Warning",
 	[242760] = "Alarm",
-	[238688] = "Warning",
-	[242724] = "Warning",
-	[239288] = "Warning",
+	[238688] = "Bite",
+	[242724] = "Bleat",
+	[239288] = "Bam",
 	[242839] = "Warning",
 	[242841] = "Warning",
-	[239101] = "Warning",
 	[237599] = "Warning",
-	[239201] = "Warning",
-	[239235] = "Warning",
-	[236954] = "Warning",
-	[239052] = "Warning",
-	[239266] = "Warning",
+	[239201] = "Alert",
+	[239235] = "Sonar",
+	[236954] = "Bite",
+	[239052] = "Info",
+	[239266] = "Sonar",
 	[237394] = "Warning",
-	[239525] = "Warning",
-	[242772] = "Warning",
+	[242772] = "Alarm",
 })

@@ -28,6 +28,7 @@ BigWigs:AddSounds("Guarm-TrialOfValor", {
 	[228744] = "Alert",
 	[228810] = "Alarm",
 	[228818] = "Warning",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Helya-TrialOfValor", {
@@ -55,4 +56,5 @@ BigWigs:AddSounds("Helya-TrialOfValor", {
 	["stages"] = "Long",
 	["tentacle_far"] = "Long",
 	["tentacle_near"] = "Long",
+	["berserk"] = "Alarm",
 })
