@@ -73,7 +73,7 @@ end
 --
 
 function mod:TimeLock(args)
-	self:TargetMessage(args.spellId, args.destName, "Urgent", "Alarm")
+	self:TargetMessage(args.spellId, args.destName, "Urgent", "Punch")
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)
 		local _, _, duration = self:UnitDebuff("player", args.spellId)
@@ -137,7 +137,7 @@ function mod:UnstableMana(args)
 	self:TargetBar(args.spellId, 8, args.destName)
 	self:PrimaryIcon(220871, args.destName)
 	if self:Me(args.destGUID) then
-		self:TargetMessage(args.spellId, args.destName, "Urgent", "Alarm")
+		self:TargetMessage(args.spellId, args.destName, "Urgent", "Bam")
 		self:Say(args.spellId)
 		local _, _, duration = self:UnitDebuff("player", args.spellId)
 		self:SayCountdown(args.spellId, duration, 8, 3)

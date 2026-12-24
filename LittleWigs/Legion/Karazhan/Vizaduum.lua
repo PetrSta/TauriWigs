@@ -188,7 +188,7 @@ function mod:AcquiringTarget(args)
 	if self:Me(args.destGUID) then
 		self:Say(229248)
 		self:SayCountdown(229248, 5, 8, 3)
-		self:TargetMessage(229248, args.destName, "Personal", "Alarm")
+		self:TargetMessage(229248, args.destName, "Personal", "Bike Horn")
 	else
 		self:TargetMessage(229248, args.destName, "Urgent", "Alarm")
 	end

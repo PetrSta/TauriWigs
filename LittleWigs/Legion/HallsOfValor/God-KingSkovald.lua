@@ -184,7 +184,7 @@ do
 			self:TargetMessage(193659, name, "Neutral", nil, L.fake_rush:format(self:SpellName(193659)))
 		elseif self:Me(guid) then
 			prev = t
-			self:TargetMessage(193659, name, "Personal", "Alarm")
+			self:TargetMessage(193659, name, "Personal", "Bam")
 			self:Say(193659)
 		elseif t-prev > 1.5 then
 			prev = t

@@ -91,7 +91,7 @@ end
 function mod:HinderApplied(args)
 	local _, class = UnitClass("player")
 	if self:Dispeller("magic") or class == "WARLOCK" then
-		self:TargetMessage(args.spellId, args.destName, "Important", "Alarm", nil, nil, self:Dispeller("magic"))
+		self:TargetMessage(args.spellId, args.destName, "Important", "Bam", nil, nil, self:Dispeller("magic"))
 	end
 	if self:Me(args.destGUID) then
 		self:Say(215204)

@@ -515,6 +515,7 @@ do
 		if spellId == 209515 and spellGUID ~= prev then
 			prev = spellGUID
 			self:Message(209516, "Urgent", "Warning")
+			self:PlaySound(209516, "Cat")
 			-- Only the first Mana Fang of a volley restarts the bars; other sabers casting within 6s just warn
 			if t-preva > 6 then
 				preva = t

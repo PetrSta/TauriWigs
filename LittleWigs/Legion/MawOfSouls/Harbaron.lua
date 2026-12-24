@@ -103,7 +103,7 @@ do
 			prevCast = castGUID
 			timers:CastStart(spellId)
 			timers:Start(spellId, 8.5) -- Tauri: 8.5-8.6
-			self:Message(spellId, "Urgent", "Alert")
+			self:Message(spellId, "Urgent", "Sonar")
 		elseif spellId == 194231 then -- Summon Shackled Servitor
 			prevCast = castGUID
 			timers:CastStart(spellId)
@@ -137,7 +137,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(194325, name, "Personal", "Warning")
+			self:TargetMessage(194325, name, "Personal", "Bam")
 			self:Say(194325)
 			self:SayCountdown(194325, 3, 7, 2)
 		elseif t-prev > 1.5 then

@@ -81,7 +81,7 @@ end
 
 function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
 	if spellId == 197560 then
-		self:Message(197556, "Attention", "Alert", CL.count:format(self:SpellName(197556), LeapCount))
+		self:Message(197556, "Attention", "Sonar", CL.count:format(self:SpellName(197556), LeapCount))
 		LeapCount = LeapCount + 1
 	end
 end
@@ -142,7 +142,7 @@ do
 		if self:Me(args.destGUID) then
 			if fakedebuff == 0 then
 				self:Flash(197556)
-				self:Message(197556, "Personal", "Alarm", CL.you:format(self:SpellName(197556)))
+				self:Message(197556, "Personal", "Bam", CL.you:format(self:SpellName(197556)))
 				SendChatMessage("{rt8}{rt8}{rt8}" ,"SAY" ,nil ,nil)
 			end
 			self:CloseProximity(args.spellId)
@@ -173,7 +173,7 @@ do
 		if self:Me(guid) then
 			self:Say(196838)
 			self:SayCountdown(196838, 9, 8, 3)
-			self:Message(196838, "Personal", "Warning", CL.you:format(self:SpellName(196838)))
+			self:Message(196838, "Personal", "Bike Horn", CL.you:format(self:SpellName(196838)))
 		else
 			self:TargetMessage(196838, player, "Urgent", "Warning")
 		end

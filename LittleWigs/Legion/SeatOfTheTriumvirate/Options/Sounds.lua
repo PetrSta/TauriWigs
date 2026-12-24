@@ -4,9 +4,10 @@ BigWigs:AddSounds("Zuraal", {
 	[244579] = "Warning",
 	[244602] = "Alert",
 	[244621] = {"Info","Long"},
-	[244653] = "Warning",
+	[244653] = "Bike Horn",
 	[246134] = "Alarm",
-	[244061] = "Warning",
+	[244061] = {"Bam","Info"},
+	["stages"] = "Long",
 })
 
 BigWigs:AddSounds("Saprish", {
@@ -24,6 +25,7 @@ BigWigs:AddSounds("Viceroy Nezhar", {
 	[246324] = "Long",
 	[248736] = "Long",
 	[248804] = "Info",
+	[244916] = "Bite",
 })
 
 BigWigs:AddSounds("L'ura", {
@@ -40,10 +42,13 @@ BigWigs:AddSounds("Seat of the Triumvirate Trash", {
 	[248227] = "Warning",
 	[249078] = "Info",
 	[249081] = "Alarm",
-	[246697] = "Warning",
-	[245522] = "Warning",
-	[248133] = "Warning",
-	[245706] = "Warning",
-	[248304] = "Warning",
-	[244916] = "Warning",
+	[246697] = "Bam",
+	[245522] = "Bam",
+	[248133] = "Alert",
+	[245706] = {"Info","Warning"},
+	[248304] = "Info",
+	[244916] = "Bite",
+	[248055] = "Warning",
+	[250641] = "Info",
+	["warmup"] = "Long",
 })

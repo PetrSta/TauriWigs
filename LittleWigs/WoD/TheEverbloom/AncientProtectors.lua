@@ -196,12 +196,13 @@ end
 
 function mod:NoxiousCharge(args)
 	self:Message(args.spellId, "blue")
+	self:PlaySound(args.spellId, "alert")
 	self:CastBar(args.spellId, 4)
 	self:CDBar(args.spellId, 17.0)
 	if self:Tank() then
 		self:Say(427510)
 		self:SayCountdown(427510, 4, 8, 3)
-		self:PlaySound(args.spellId, "Alarm")
+		self:PlaySound(args.spellId, "Bam")
 	else
 		self:PlaySound(args.spellId, "alert")
 	end

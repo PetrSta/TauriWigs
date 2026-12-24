@@ -126,7 +126,7 @@ end
 
 function mod:DecimatingEssence(args)
 	self:Message(args.spellId, "red")
-	self:PlaySound(args.spellId, "Alarm")
+	self:PlaySound(args.spellId, "Bam")
 	self:CastBar(args.spellId, 2)
 end
 

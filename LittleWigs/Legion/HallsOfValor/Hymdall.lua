@@ -77,7 +77,7 @@ end
 
 function mod:StormBreathSucess(args)
 	StormBreathCount = StormBreathCount + 1
-	self:Message(args.spellId, "green", "Alert", CL.count:format(args.spellName, StormBreathCount))
+	self:Message(args.spellId, "green", "Sonar", CL.count:format(args.spellName, StormBreathCount))
 	if StormBreathCount == 3 then
 		StormBreathCount = 0
 	end
@@ -104,7 +104,7 @@ do
 		if self:Me(guid) then
 			prev = t
 			self:Say(193235)
-			self:TargetMessage(193235, name, "Personal", "Warning")
+			self:TargetMessage(193235, name, "Personal", "Bam")
 		elseif t-prev > 2 then
 			prev = t
 			self:TargetMessage(193235, name, "Urgent", "Alert")

@@ -217,7 +217,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(227736, name, "Personal", "Alarm")
+			self:TargetMessage(227736, name, "Personal", "Bam")
 			self:Say(227736)
 		elseif t-prev > 1.5 then
 			prev = t

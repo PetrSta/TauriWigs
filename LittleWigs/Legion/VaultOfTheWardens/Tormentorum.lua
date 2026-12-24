@@ -68,7 +68,7 @@ do
 		if spellId == 199918 and spellGUID ~= prev then
 			prev = spellGUID
 			self:Message(199918, "red")
-			self:PlaySound(199918, "Alarm")
+			self:PlaySound(199918, "Bam")
 		end
 	end
 end

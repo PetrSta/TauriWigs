@@ -84,7 +84,7 @@ do
 		self:PrimaryIcon(192706, args.destName)
 		if self:Me(args.destGUID) then
 			self:Say(args.spellId)
-			self:TargetMessage(args.spellId, args.destName, "Personal", "Warning")
+			self:TargetMessage(args.spellId, args.destName, "Personal", "Bam")
 			local _, _, duration = self:UnitDebuff("player", args.spellId)
 			self:SayCountdown(args.spellId, duration, 8, 5)
 			self:TargetBar(args.spellId, duration, args.destName)

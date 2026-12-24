@@ -120,7 +120,8 @@ end
 
 function mod:CHAT_MSG_RAID_BOSS_EMOTE(_, msg)
 	if msg:find("234107", nil, true) then
-		self:Message(234107, "Neutral", "Warning", msg, false)
+		self:Message(234107, "Neutral", "Bike Horn", msg, false)
+		self:PlaySound(234107, "Omen: Aoogah!")
 	end
 end
 

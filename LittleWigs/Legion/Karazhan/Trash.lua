@@ -212,14 +212,14 @@ do
 		local hp = UnitHealth(unit) / UnitHealthMax(unit) * 100
 		if self:MobId(guid) == 115388 and UnitAffectingCombat(unit) and not mobCollector[guid] and hp < 26 then
 			mobCollector[guid] = true
-			self:Message(229495, "Neutral", "Info", CL.other:format(n, CL.percent:format(25, self:SpellName(229495))))
+			self:Message(229495, "Neutral", "Punch", CL.other:format(n, CL.percent:format(25, self:SpellName(229495))))
 			KingPreDead = true
 		elseif (self:MobId(guid) == 114796 or self:MobId(guid) == 183425) and UnitAffectingCombat(unit) and not mobCollector[guid] and hp < 50 then
 			mobCollector[guid] = true
-			self:Message(228625, "Neutral", "Info", CL.incoming:format(self:SpellName(228625), 228625))
+			self:Message(228625, "Neutral", "Punch", CL.incoming:format(self:SpellName(228625), 228625))
 		elseif (self:MobId(guid) == 16414 or self:MobId(guid) == 114714) and UnitAffectingCombat(unit) and not mobCollector[guid] and hp < 65 then
 			mobCollector[guid] = true
-			self:Message(29690, "Neutral", "Long", CL.incoming:format(self:SpellName(29690), 29690))
+			self:Message(29690, "Neutral", "Punch", CL.incoming:format(self:SpellName(29690), 29690))
 		end
 	end
 end
@@ -263,7 +263,7 @@ end
 function mod:NullificationApplied(args)
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)
-		self:TargetMessage(args.spellId, args.destName, "Personal", "Alarm")
+		self:TargetMessage(args.spellId, args.destName, "Personal", "Bam")
 	elseif not self:Me(args.destGUID) then
 		self:TargetMessage(args.spellId, args.destName, "Personal", "None")
 	end
@@ -320,7 +320,7 @@ do
 			prev = t
 			self:Bar(args.spellId, 17)
 		end
-		self:Message(args.spellId, "Important", self:Interrupter() and "Alert", CL.casting:format(args.spellName))
+		self:Message(args.spellId, "Important", self:Interrupter() and "Sonar", CL.casting:format(args.spellName))
 	end
 end
 
@@ -331,7 +331,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(228280, name, "Personal", "Alarm")
+			self:TargetMessage(228280, name, "Personal", "Bam")
 			self:Say(228280)
 		elseif t-prev > 0.5 then
 			prev = t
@@ -446,7 +446,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(228526, name, "Personal", "Alarm")
+			self:TargetMessage(228526, name, "Personal", "Bam")
 			self:Say(228526)
 		elseif t-prev > 0.1 then
 			prev = t
@@ -509,6 +509,6 @@ do
 			prev = t
 			self:Bar(args.spellId, 21)
 		end
-		self:Message(args.spellId, "Neutral", "Info", CL.casting:format(args.spellName))
+		self:Message(args.spellId, "Neutral", "Punch", CL.casting:format(args.spellName))
 	end
 end

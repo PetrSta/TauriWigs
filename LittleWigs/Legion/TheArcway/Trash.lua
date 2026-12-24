@@ -412,7 +412,7 @@ do
 		local raidIndex = unit and GetRaidTargetIndex(unit)
 		if (self:MobId(guid) == 106059 or self:MobId(guid) == 98756) and UnitAffectingCombat(unit) and not mobCollector[guid] and hp < 60 then
 			mobCollector[guid] = true
-			self:Message(226206, "Neutral", "Info", CL.incoming:format(self:SpellName(226206), 226206))
+			self:Message(226206, "Neutral", "Punch", CL.incoming:format(self:SpellName(226206), 226206))
 		elseif self:MobId(guid) == 98425 and UnitAffectingCombat(unit) and not mobCollector[guid] and hp > 90 then
 			mobCollector[guid] = true
 			if raidIndex and raidIndex > 0 then
@@ -460,7 +460,7 @@ end
 
 function mod:EyeoftheVortexApplied(args)
 	if self:Me(args.destGUID) then
-		self:TargetMessage(args.spellId, args.destName, "Personal", "Alarm", nil, nil, true)
+		self:TargetMessage(args.spellId, args.destName, "Personal", "Bam", nil, nil, true)
 	end
 end
 
@@ -470,7 +470,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(211775, name, "Personal", "Alarm")
+			self:TargetMessage(211775, name, "Personal", "Bam")
 			self:Say(211775)
 		elseif t-prev > 1.5 then
 			prev = t
@@ -491,7 +491,7 @@ function mod:PropheciesofDoom(args)
 end
 
 function mod:EyeoftheVortex(args)
-	self:Message(211007, "Urgent", "Alert", CL.casting:format(self:SpellName(211007)))
+	self:Message(211007, "Urgent", "Banana Peel Slip", CL.casting:format(self:SpellName(211007)))
 
     local unit = self:GetUnitIdByGUID(args.sourceGUID)
     local raidIndex = unit and GetRaidTargetIndex(unit)

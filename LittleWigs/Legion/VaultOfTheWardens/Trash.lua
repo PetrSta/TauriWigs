@@ -380,7 +380,7 @@ end
 do
 	local function printTarget(self, name, guid)
 		if self:Me(guid) then
-			self:TargetMessage(191595, name, "Personal", "Alarm")
+			self:TargetMessage(191595, name, "Personal", "Bam")
 			self:Say(191595)
 		end
 	end
@@ -443,7 +443,7 @@ function mod:MotherApplied(args)
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)
 		self:Flash(args.spellId)
-		self:Message(args.spellId, "Personal")
+		self:Message(args.spellId, "Personal", "Bam")
 	end
 end
 

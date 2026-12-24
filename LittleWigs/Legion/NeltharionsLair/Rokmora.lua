@@ -167,9 +167,9 @@ function mod:Shatter(args)
 	timers:Start(args.spellId, 24, CL.count:format(args.spellName, ShatterCount))
 	self:CastBar(188114, 4.3)
 	if BrittleTimeLeft > 0.9 and BrittleTimeLeft < 3.3 then
-		self:Message(187793, "Urgent", "Long", CL.custom_sec:format(CL.spawned:format(self:SpellName(215929)), BrittleTimeLeft))
+		self:Message(187793, "Urgent", "Punch", CL.custom_sec:format(CL.spawned:format(self:SpellName(215929)), BrittleTimeLeft))
 	elseif BrittleTimeLeft > 3.2 and BrittleTimeLeft < 4.4 then
-		self:Message(187793, "Important", "Alarm", CL.custom_sec:format(CL.spawned:format(self:SpellName(215929)), BrittleTimeLeft))
+		self:Message(187793, "Important", "Bam", CL.custom_sec:format(CL.spawned:format(self:SpellName(215929)), BrittleTimeLeft))
 		self:Flash(187793)
 	end
 end

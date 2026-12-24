@@ -1,6 +1,7 @@
 
 BigWigs:AddSounds("Mechano-Lord Capacitus", {
 	[39096] = "Info",
+	["berserk"] = "Alarm",
 })
 
 BigWigs:AddSounds("Gatewatcher Iron-Hand", {
@@ -17,4 +18,5 @@ BigWigs:AddSounds("Nethermancer Sepethrea", {
 	[35250] = "Alarm",
 	[35314] = "Warning",
 	[41951] = "Long",
+	[35312] = "Alert",
 })

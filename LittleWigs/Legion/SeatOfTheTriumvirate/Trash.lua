@@ -177,7 +177,7 @@ end
 function mod:VoidLashing(args)
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)
-		self:TargetMessage(args.spellId, args.destName, "Personal", "Alarm")
+		self:TargetMessage(args.spellId, args.destName, "Personal", "Bite")
 	else
 		self:TargetMessage(args.spellId, args.destName, "Urgent", "Warning")
 	end
@@ -189,7 +189,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(245522, name, "Personal", "Alarm")
+			self:TargetMessage(245522, name, "Personal", "Bam")
 			self:Say(245522)
 		elseif t-prev > 0.1 then
 			prev = t
@@ -288,7 +288,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(246697, name, "Personal", "Alarm")
+			self:TargetMessage(246697, name, "Personal", "Bam")
 			self:Say(246697)
 		elseif t-prev > 0.1 then
 			prev = t

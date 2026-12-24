@@ -76,7 +76,7 @@ do
 	local function printTarget(self, name, guid)
 		self:PrimaryIcon(199178, name)
 		if self:Me(guid) then
-			self:TargetMessage(199178, name, "Personal", "Warning")
+			self:TargetMessage(199178, name, "Personal", "Bike Horn")
 			self:Say(199178)
 		else
 			self:TargetMessage(199178, name, "Personal", "none")

@@ -582,7 +582,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(198962, name, "Personal", "Alarm")
+			self:TargetMessage(198962, name, "Personal", "Bam")
 			self:Say(198962)
 		elseif t-prev > 1.5 then
 			prev = t
@@ -600,7 +600,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(199674, name, "Personal", "Alarm")
+			self:TargetMessage(199674, name, "Personal", "Bam")
 			self:Say(199674)
 		elseif t-prev > 1.5 then
 			prev = t
@@ -694,7 +694,7 @@ function mod:Thunderstrike(args)
 		self:OpenProximity(215430, 8)
 		self:Say(215430)
 		self:Flash(215430)
-		self:TargetMessage(215430, args.destName, "Personal", "Warning")
+		self:TargetMessage(215430, args.destName, "Personal", "Sonar")
 	else
 		self:TargetMessage(215430, args.destName, "Personal", "Warning")
 	end

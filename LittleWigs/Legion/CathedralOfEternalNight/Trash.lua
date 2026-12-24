@@ -166,7 +166,7 @@ end
 function mod:SinisterFangsApplied(args)
 	local amount = args.amount
 	if amount % 5 == 0 and self:Dispeller("poison") then
-		self:StackMessage(236954, args.destName, amount, "Personal", "Alert")
+		self:StackMessage(236954, args.destName, amount, "Personal", "Bite")
 	end
 end
 
@@ -176,7 +176,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(238688, name, "Personal", "Alarm")
+			self:TargetMessage(238688, name, "Personal", "Bite")
 			self:Say(238688)
 		elseif t-prev > 1.5 then
 			prev = t
@@ -191,7 +191,7 @@ end
 -- Dul'zak
 
 function mod:ShadowWave(args)
-	self:Message(args.spellId, "Urgent", "Alarm", CL.incoming:format(args.spellName))
+	self:Message(args.spellId, "Urgent", "Sneeze", CL.incoming:format(args.spellName))
 	self:NameplateBar(args.spellId, 23.2, args.sourceGUID)
 	self:Bar(args.spellId, 23.2)
 end
@@ -233,7 +233,7 @@ do
 			prev = t
 			self:CastBar(238543, 25)
 		end
-		self:Message(args.spellId, "Urgent", "Warning", CL.casting:format(args.spellName))
+		self:Message(args.spellId, "Urgent", "Bam", CL.casting:format(args.spellName))
 	end
 end
 
@@ -241,7 +241,7 @@ end
 function mod:DreadScream(args)
 	self:CastBar(args.spellId, 26)
 	self:Bar(args.spellId, 13)
-	self:Message(args.spellId, "Urgent", "Alert", CL.casting:format(args.spellName))
+	self:Message(args.spellId, "Urgent", "Bleat", CL.casting:format(args.spellName))
 end
 
 -- Felborne Botanist
@@ -269,7 +269,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(237391, name, "Personal", "Alarm")
+			self:TargetMessage(237391, name, "Personal", "Bam")
 			self:Say(237391)
 		elseif t-prev > 1.5 then
 			prev = t
@@ -287,7 +287,7 @@ function mod:FelblazeOrb(args)
 end
 
 function mod:BurningStrands(args)
-	self:Message(args.spellId, "Urgent", "Alarm", CL.casting:format(args.spellName))
+	self:Message(args.spellId, "Urgent", "Bam", CL.casting:format(args.spellName))
 	self:Bar(args.spellId, 17)
 end
 
@@ -312,7 +312,7 @@ end
 function mod:FocusedDestruction(args)
 	self:CDBar(args.spellId, 31.5)
 	self:CDBar(239201, 7.2)
-	self:Message(args.spellId, "Urgent", "Alert", CL.casting:format(args.spellName))
+	self:Message(args.spellId, "Urgent", "Sonar", CL.casting:format(args.spellName))
 end
 
 do
@@ -352,7 +352,7 @@ end
 
 function mod:VenomStorm(args)
 	self:Bar(args.spellId, 20.3) 
-	self:Message(args.spellId, "Urgent", "Alert", CL.casting:format(args.spellName))
+	self:Message(args.spellId, "Urgent", "Sonar", CL.casting:format(args.spellName))
 end
 
 do

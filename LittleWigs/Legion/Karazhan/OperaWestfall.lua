@@ -147,14 +147,14 @@ do
 		local t = GetTime()
 		if (self:Dispeller("poison") or self:Me(args.destGUID)) and t-prev > 7 then
 			prev = t
-			self:PlaySound(227325, "Alarm")
+			self:PlaySound(227325, "Bam")
 			self:CDBar(227325, 10)
 		elseif t-prev > 7 then
 			prev = t
 			self:CDBar(227325, 10)
 		elseif (self:Dispeller("poison") or self:Me(args.destGUID)) and t-prev > 0.1 then
 			prev = t
-			self:PlaySound(227325, "Alarm")
+			self:PlaySound(227325, "Bam")
 		end
 	end
 end

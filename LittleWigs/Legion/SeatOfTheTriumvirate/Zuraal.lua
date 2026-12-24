@@ -76,7 +76,7 @@ do
 			if UnitName(unit) and UnitClass(unit) then
 				local power = UnitPower(unit, 10)
 				if power == 100 and power > prevEnergy then
-					self:Message(244061, "Important", "Alarm", CL.other:format(self:ColorName(UnitName(unit)), CL.percent:format(power, self:SpellName(244061))))
+					self:Message(244061, "Important", "Bam", CL.other:format(self:ColorName(UnitName(unit)), CL.percent:format(power, self:SpellName(244061))))
 					if UnitName(unit) == UnitName("player") then
 						SendChatMessage("[LittleWigs] {rt3} Energy = 100% {rt3}" ,"PARTY" ,nil ,nil)
 					end
@@ -90,7 +90,7 @@ do
 		if UnitInParty("player") then
 			local power = UnitPower("player", 10)
 			if power == 100 and power > prevEnergy then
-				self:Message(244061, "Important", "Alarm", CL.other:format(self:ColorName(UnitName("player")), CL.percent:format(power, self:SpellName(244061))))
+				self:Message(244061, "Important", "Bam", CL.other:format(self:ColorName(UnitName("player")), CL.percent:format(power, self:SpellName(244061))))
 				SendChatMessage("[LittleWigs] {rt3} Energy = 100% {rt3}" ,"PARTY" ,nil ,nil)
 				prevEnergy = power
             elseif power > 0 and power > prevEnergy then
@@ -134,7 +134,7 @@ function mod:Fixate(args)
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)
 		self:SayCountdown(244653, 10, 8, 3)
-		self:TargetMessage(244653, args.destName, "Personal", "Warning")
+		self:TargetMessage(244653, args.destName, "Personal", "Bike Horn")
 	else
 		self:TargetMessage(args.spellId, args.destName, "Personal", "Warning")
 	end
