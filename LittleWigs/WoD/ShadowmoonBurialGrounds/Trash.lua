@@ -311,7 +311,7 @@ do
 		local t = GetTime()
 		local _, class = UnitClass("player")
 		if self:Dispeller("magic") or self:Me(args.destGUID) or class == "WARLOCK" then
-			self:TargetMessage(args.spellId, args.destName, "Urgent", "Bam", nil, nil, nil)
+			self:TargetMessage(args.spellId, args.destName, "Urgent", "Alarm", nil, nil, nil)
 			if self:Me(args.destGUID) then
 				self:Say(args.spellId)
 			end
@@ -420,7 +420,7 @@ do
 	local function printTarget(self, name, guid)
 		if self:Me(guid) then
 			self:Say(156776)
-			self:TargetMessage(156776, name, "Personal", "Bam")
+			self:TargetMessage(156776, name, "Personal", "Alarm")
 		else
 			self:TargetMessage(156776, name, "Important", "alarm")
 		end
@@ -469,7 +469,7 @@ do
 		if self:Me(guid) and t - prev > 1 then
 			prev = t
 			self:Say(398206)
-			self:TargetMessage(398206, name, "Personal", "Bam")
+			self:TargetMessage(398206, name, "Personal", "Alarm")
 		end
 	end
 	function mod:DeathBlast(args)

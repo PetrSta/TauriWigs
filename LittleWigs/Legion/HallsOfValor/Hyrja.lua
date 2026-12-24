@@ -161,10 +161,9 @@ function mod:ExpelLightCast(args)
 end
 
 function mod:ExpelLight(args)
-	self:TargetMessage(args.spellId, args.destName, "Attention", "Alarm", nil, nil, true)
+	self:TargetMessage(args.spellId, args.destName, "Attention", self:Me(args.destGUID) and "Warning" or "Alarm", nil, nil, true)
 	self:TargetBar(args.spellId, 3, args.destName)
 	if self:Me(args.destGUID) then
-		self:PlaySound(192048, "Bam")
 		self:OpenProximity(args.spellId, 8)
 		self:Flash(args.spellId)
 		local _, _, duration = self:UnitDebuff("player", args.spellId)

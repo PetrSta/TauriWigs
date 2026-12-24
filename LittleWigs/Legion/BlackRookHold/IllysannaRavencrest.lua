@@ -137,11 +137,11 @@ do
 		self:PrimaryIcon(197546, name)
 		if self:Me(guid) and self:Melee() then
 			prev = t
-			self:TargetMessage(197546, name, "Personal", "Bam")
+			self:TargetMessage(197546, name, "Personal", "Alarm")
 			self:Say(197546)
 		elseif self:Me(guid) and t-prev > 1.5 then
 			prev = t
-			self:TargetMessage(197546, name, "Personal", "Bam")
+			self:TargetMessage(197546, name, "Personal", "Alarm")
 		elseif t-prev > 1.5 then
 			prev = t
 			self:TargetMessage(197546, name, "Personal", "None")
@@ -200,7 +200,7 @@ end
 
 function mod:RAID_BOSS_WHISPER(_, msg, sender)
 	if msg:find("197674", nil, true) then
-		self:Message(197674, "Attention", "Bike Horn", msg, false)
+		self:Message(197674, "Attention", "Warning", msg, false)
 		self:Flash(197674)
 		self:Say(197674)
 		self:SayCountdown(197674, 12, 8, 3)

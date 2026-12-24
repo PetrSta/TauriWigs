@@ -122,7 +122,7 @@ function mod:WondrousRadiance(args)
 end
 
 function mod:MagicMagnificent(args)
-	self:Message(args.spellId, "Urgent", "Omen: Aoogah!")
+	self:Message(args.spellId, "Urgent", "Long")
 	self:CastBar(args.spellId, 5, CL.cast:format(args.spellName))
 	self:CDBar(args.spellId, 46.1)
 end

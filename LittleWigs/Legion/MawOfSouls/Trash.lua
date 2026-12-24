@@ -419,7 +419,7 @@ do
 			prev = t
 			if self:Me(guid) then
 				self:Say(194657)
-				self:TargetMessage(194657, name, "Personal", "Bam")
+				self:TargetMessage(194657, name, "Personal", "Alarm")
 			else
 				self:TargetMessage(194657, name, "Urgent", "Alarm")
 			end
@@ -449,7 +449,7 @@ end
 function mod:DefiantStrike(args)
 	self:SkipBlast(args.sourceGUID)
 	self:MobCast(args.spellId, args.sourceGUID)
-	self:Message(args.spellId, "Urgent", "Sonar")
+	self:Message(args.spellId, "Urgent", "Alert")
 end
 
 function mod:BrackwaterBlast(args)
@@ -472,11 +472,11 @@ end
 
 function mod:SixPoundBarrel(args)
 	self:MobCast(args.spellId, args.sourceGUID)
-	self:Message(args.spellId, "Urgent", "Sonar")
+	self:Message(args.spellId, "Urgent", "Alert")
 end
 
 function mod:BileBreath(args)
-	self:Message(args.spellId, "Urgent", "Sonar")
+	self:Message(args.spellId, "Urgent", "Alert")
 	self:MobCast(args.spellId, args.sourceGUID)
 end
 
@@ -498,7 +498,7 @@ end
 do
 	local function printTarget(self, name, guid)
 		if self:Me(guid) then
-			self:TargetMessage(196885, name, "Important", "Bam")
+			self:TargetMessage(196885, name, "Important", "Warning")
 			self:Flash(196885)
 			self:Say(196885)
 		else
@@ -516,7 +516,7 @@ function mod:GiveNoQuarterR(args)
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)
 		self:Flash(args.spellId)
-		self:TargetMessage(args.spellId, args.destName, "Important", "Bam")
+		self:TargetMessage(args.spellId, args.destName, "Important", "Warning")
 	else
 		self:TargetMessage(args.spellId, args.destName, "Important", "Alarm", nil, nil, true)
 	end
@@ -527,7 +527,7 @@ function mod:BrackwaterBlastApplied(args)
 		self:Say(args.spellId)
 		self:SayCountdown(args.spellId, 3, 8, 2)
 	end
-	self:TargetMessage(args.spellId, args.destName, "Important", "Bam", nil, nil, self:Dispeller("magic"))
+	self:TargetMessage(args.spellId, args.destName, "Important", "Alarm", nil, nil, self:Dispeller("magic"))
 	self:TargetBar(args.spellId, 3, args.destName)
 end
 

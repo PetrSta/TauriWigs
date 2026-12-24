@@ -162,7 +162,7 @@ function mod:SucculentLashers(args)
 end
 
 function mod:SucculentSecretion(args)
-	self:Message(args.spellId, "red", "Banana Peel Slip", args.spellName)
+	self:Message(args.spellId, "red", "Alert", args.spellName)
 	local unit = self:GetUnitIdByGUID(args.sourceGUID)
 	local raidIndex = unit and GetRaidTargetIndex(unit)
 		if raidIndex and raidIndex > 0 then

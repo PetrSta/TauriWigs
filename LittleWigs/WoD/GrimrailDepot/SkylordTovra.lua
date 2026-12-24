@@ -80,7 +80,7 @@ end
 
 function mod:FreezingSnareApplied(args)
 	if self:Player(args.destFlags) and self:Me(args.destGUID) then
-		self:TargetMessage(160965, args.destName, "Attention", "alert")
+		self:TargetMessage(162066, args.destName, "Attention", "Alert")
 	end
 end
 

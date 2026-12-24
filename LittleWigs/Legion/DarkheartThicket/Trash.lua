@@ -369,7 +369,7 @@ function mod:PoisonSpearApplied(args)
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)
 	end
-	self:TargetMessage(args.spellId, args.destName, "Important", "Bam", nil, nil, self:Dispeller("poison"))
+	self:TargetMessage(args.spellId, args.destName, "Important", "Alert", nil, nil, self:Dispeller("poison"))
 	self:TargetBar(args.spellId, 12, args.destName)
 end
 
@@ -439,7 +439,7 @@ function mod:NightmareToxinApplied(args)
 		self:Say(args.spellId)
 		self:SayCountdown(args.spellId, 3, 8, 2)
 	end
-	self:TargetMessage(args.spellId, args.destName, "Important", "Bam", nil, nil, self:Dispeller("poison"))
+	self:TargetMessage(args.spellId, args.destName, "Important", "Alert", nil, nil, self:Dispeller("poison"))
 	self:TargetBar(args.spellId, 3, args.destName)
 end
 

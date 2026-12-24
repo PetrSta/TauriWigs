@@ -93,7 +93,7 @@ function mod:Soulgorge(args)
 end
 
 function mod:SoulBurstStart(args)
-	self:Message(args.spellId, "Important", "Bam", CL.incoming:format(args.spellName))
+	self:Message(args.spellId, "Important", "Warning", CL.incoming:format(args.spellName))
 	self:Flash(196587)
 end
 
@@ -132,11 +132,11 @@ do
 		local t = GetTime()
 		if self:Me(guid) and self:Melee() then
 			prev = t
-			self:TargetMessage(195254, name, "Personal", "Bam")
+			self:TargetMessage(195254, name, "Personal", "Alarm")
 			self:Say(195254)
 		elseif self:Me(guid) and t-prev > 1.5 then
 			prev = t
-			self:TargetMessage(195254, name, "Personal", "Bam")
+			self:TargetMessage(195254, name, "Personal", "Alarm")
 		elseif t-prev > 1.5 then
 			prev = t
 			self:TargetMessage(195254, name, "Personal", "None")
@@ -175,7 +175,7 @@ do
 	local function printTarget(self, name, guid)
 		self:SecondaryIcon(195254, name)
 		if self:Me(guid) then
-			self:TargetMessage(194966, name, "Personal", "Bike Horn")
+			self:TargetMessage(194966, name, "Personal", "Warning")
 			self:Say(194966)
 		else
 			self:TargetMessage(194966, name, "Personal", "None")

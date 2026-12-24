@@ -92,7 +92,7 @@ function mod:UNIT_HEALTH_FREQUENT(event, unit)
 		if mobId == 114262 and hp < 26 and StageCount == 1 then
 			StageCount = 2
 			SpectralCount = 2
-			self:Message(228895, "Neutral", "Punch", CL.other:format(n, CL.percent:format(25, self:SpellName(164493))))
+			self:Message(228895, "Neutral", "Info", CL.other:format(n, CL.percent:format(25, self:SpellName(164493))))
 			self:StopBar(227474)
 		end
 	end

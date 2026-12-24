@@ -86,7 +86,7 @@ do
 				self:Flash(args.spellId)
 				if not self:Tank() then
 					self:Say(args.spellId)
-					self:PlaySound(args.spellId, "Bam")
+					self:PlaySound(args.spellId, "Alarm")
 				end
 			end
 		end

@@ -115,7 +115,7 @@ do
 			prev = t
 			local power = UnitPower(unit, 3)
 			if power > 89 and power < 94 then
-				self:Message(191900, "Personal", "Bike Horn", CL.percent:format(power, self:SpellName(191900)))
+				self:Message(191900, "Personal", "Warning", CL.percent:format(power, self:SpellName(191900)))
 			end
 		end
 	end
@@ -157,7 +157,7 @@ function mod:ThrowSpear(args)
 	self:SecondaryIcon(args.spellId, args.destName)
 	if self:Me(args.destGUID) then
 		self:Say(192131)
-		self:TargetMessage(args.spellId, args.destName, "Personal", "Bam")
+		self:TargetMessage(args.spellId, args.destName, "Personal", "Alarm")
 	else
 		self:TargetMessage(args.spellId, args.destName, "Attention", "Alarm")
 	end

@@ -206,13 +206,13 @@ function mod:TorrentInterrupted(args)
 end
 
 function mod:CorruptedBellow(args)
-	self:Message(args.spellId, "Urgent", "Sonar")
+	self:Message(args.spellId, "Urgent", "Alarm")
 	timers:CastStart(args.spellId)
 	timers:Start(args.spellId, 22) -- Tauri: 22.1
 end
 
 function mod:BrackwaterBarrage(args)
-	self:Message(args.spellId, "Urgent", "Sonar")
+	self:Message(args.spellId, "Urgent", "Alarm")
 	timers:CastStart(args.spellId)
 	timers:Start(args.spellId, 22.9) -- Tauri: 23.0-23.1
 end

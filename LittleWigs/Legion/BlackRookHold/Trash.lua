@@ -262,7 +262,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(200248, name, "Personal", "Banana Peel Slip")
+			self:TargetMessage(200248, name, "Personal", "Alarm")
 			self:Say(200248)
 		end
 	end
@@ -275,7 +275,7 @@ end
 
 function mod:BonebreakingStrikeApp(args)
 	if self:Me(args.destGUID) then
-		self:TargetMessage(args.spellId, args.destName, "Personal", "Bam")
+		self:TargetMessage(args.spellId, args.destName, "Personal", "Warning")
 		self:Say(args.spellId)
 	else
 		self:TargetMessage(args.spellId, args.destName, "Neutral", "Long")
@@ -339,7 +339,7 @@ end
 do
 	local function printTarget(self, name, guid)
 		if self:Me(guid) then
-			self:TargetMessage(193633, name, "Personal", "Bam")
+			self:TargetMessage(193633, name, "Personal", "Alarm")
 			self:Say(193633)
 			self:CastBar(193633, 2)
 		else
@@ -358,7 +358,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(200248, name, "Personal", "Banana Peel Slip")
+			self:TargetMessage(200248, name, "Personal", "Alarm")
 			self:Say(200248)
 		end
 	end
@@ -391,7 +391,6 @@ end
 -- Risen Companion
 function mod:BloodthirstyLeap(args)
 	self:Message(args.spellId, "Attention", "Long")
-	self:PlaySound(args.spellId, "Cat")
 	self:MobBar(args.spellId, args.sourceGUID, 16.5) -- Tauri: 17.0-17.2
 end
 
@@ -408,7 +407,7 @@ end
 
 function mod:RavenDiveApp(args)
 	if self:Me(args.destGUID) then
-		self:TargetMessage(args.spellId, args.destName, "Personal", "Bam")
+		self:TargetMessage(args.spellId, args.destName, "Personal", "Alarm")
 		self:Say(args.spellId)
 	else
 		self:TargetMessage(args.spellId, args.destName, "Neutral", "Long")

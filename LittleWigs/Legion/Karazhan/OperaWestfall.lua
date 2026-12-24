@@ -136,8 +136,8 @@ end
 
 function mod:Warmup(event, msg)
 	if msg == L.warmup_trigger then
-		self:Bar(227480, 30, L.warmup_text, "spell_fire_playingwithfire")
-		self:Message(227480, "Attention", "Info")
+		self:Bar("warmup", 30, L.warmup_text, "spell_fire_playingwithfire")
+		self:Message("warmup", "Attention", "Info", L.warmup_text, "spell_fire_playingwithfire")
 	end
 end
 
@@ -147,14 +147,14 @@ do
 		local t = GetTime()
 		if (self:Dispeller("poison") or self:Me(args.destGUID)) and t-prev > 7 then
 			prev = t
-			self:PlaySound(227325, "Bam")
+			self:PlaySound(227325, "Alarm")
 			self:CDBar(227325, 10)
 		elseif t-prev > 7 then
 			prev = t
 			self:CDBar(227325, 10)
 		elseif (self:Dispeller("poison") or self:Me(args.destGUID)) and t-prev > 0.1 then
 			prev = t
-			self:PlaySound(227325, "Bam")
+			self:PlaySound(227325, "Alarm")
 		end
 	end
 end

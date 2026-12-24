@@ -70,7 +70,7 @@ do
 			self:Message(198245, "Important", "Alarm", CL.other:format(n, CL.percent:format(power, CL.incoming:format(self:SpellName(198245)))))
 		elseif power == 100 and t-prev > 0.5 and (self:Tank() or self:Healer()) then
 			prev = t
-			self:Message(198245, "Important", "Bam", CL.other:format(n, CL.percent:format(power, CL.incoming:format(self:SpellName(198245)))))
+			self:Message(198245, "Important", "Warning", CL.other:format(n, CL.percent:format(power, CL.incoming:format(self:SpellName(198245)))))
 		end
 	end
 end

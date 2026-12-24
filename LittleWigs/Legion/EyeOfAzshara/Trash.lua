@@ -485,7 +485,7 @@ do
 		if self:Me(args.destGUID) then
 			prev = t
 			self:Say(args.spellId)
-			self:TargetMessage(args.spellId, args.destName, "Personal", "Bam")
+			self:TargetMessage(args.spellId, args.destName, "Personal", "Warning")
 			local _, _, duration = self:UnitDebuff("player", args.spellId)
 			self:SayCountdown(args.spellId, duration, 8, 5)
 			self:TargetBar(args.spellId, duration, args.destName)

@@ -90,7 +90,7 @@ end
 function mod:VoidLashing(args)
 	if self:Me(args.destGUID) then
 		self:Say(args.spellId)
-		self:TargetMessage(args.spellId, args.destName, "Personal", "Bite")
+		self:TargetMessage(args.spellId, args.destName, "Personal", "Alarm")
 	else
 		self:TargetMessage(args.spellId, args.destName, "Urgent", "Warning")
 	end

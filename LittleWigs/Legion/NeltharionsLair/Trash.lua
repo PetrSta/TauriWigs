@@ -361,7 +361,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(183539, name, "Personal", "Bam")
+			self:TargetMessage(183539, name, "Personal", "Alarm")
 			self:Say(183539)
 			self:Flash(183539)
 		elseif t-prev > 0.5 then
@@ -398,7 +398,7 @@ end
 
 -- Emberhusk Dominator
 function mod:Frenzy(args)
-	self:Message(args.spellId, "Urgent", "Bam", CL.casting:format(args.spellName))
+	self:Message(args.spellId, "Urgent", "Alarm", CL.casting:format(args.spellName))
 	self:MobCast(args.spellId, args.sourceGUID)
 end
 
@@ -415,7 +415,7 @@ do
 		local t = GetTime()
 		if self:Me(guid) then
 			prev = t
-			self:TargetMessage(202181, name, "Personal", "Bam")
+			self:TargetMessage(202181, name, "Personal", "Alarm")
 			self:Say(202181)
 		elseif t-prev > 0.5 then
 			prev = t
