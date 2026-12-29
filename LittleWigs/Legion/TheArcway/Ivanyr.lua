@@ -65,6 +65,7 @@ end
 function mod:OnBossEnable()
 	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", nil, "boss1") -- Nether Link trigger (196789)
 	self:Log("SPELL_CAST_START", "NetherLinkStart", 196804)
+	self:Log("SPELL_CAST_SUCCESS", "NetherLinkSuccess", 196804)
 	self:Log("SPELL_AURA_APPLIED", "NetherLink", 196805) -- not in the combat log on Tauri
 	self:Log("SPELL_AURA_REMOVED", "NetherLinkRemoved", 196805)
 	self:Log("SPELL_CAST_START", "VolatileMagicStart", 196562)
@@ -96,6 +97,10 @@ end
 
 function mod:NetherLinkStart(args)
 	self:Message(196805, "Attention", "Info", CL.casting:format(args.spellName))
+end
+
+function mod:NetherLinkSuccess(args)
+	self:Bar(196805, 5, ("<%s>"):format(args.spellName)) -- until the links leave the damage zone on the ground
 end
 
 do
