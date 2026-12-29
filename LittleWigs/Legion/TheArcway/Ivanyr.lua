@@ -18,6 +18,8 @@ mod.engageId = 1827
 -- comes every 40.0s. Interrupting Overcharge Mana locks him out for about 3s.
 -- Nether Link comes 5s after the end of the Volatile Magic cast. That cast gets
 -- faster with each Overcharge (2.1s -> 0.9s), so it's 6.1-8.4s from start to start.
+-- A Nether Link that comes due during the lockout is lost, but its cooldown still
+-- starts: only the hidden 196789 trigger, which comes with every Nether Link, is seen.
 local OVERCHARGE_BLOCK = 3.4
 local timers = ns.NewCastQueue(mod, {
 	{196392, cast = OVERCHARGE_BLOCK, unblocked = true}, -- Overcharge Mana
@@ -61,6 +63,7 @@ function mod:GetOptions()
 end
 
 function mod:OnBossEnable()
+	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", nil, "boss1") -- Nether Link trigger (196789)
 	self:Log("SPELL_CAST_START", "NetherLinkStart", 196804)
 	self:Log("SPELL_AURA_APPLIED", "NetherLink", 196805) -- not in the combat log on Tauri
 	self:Log("SPELL_AURA_REMOVED", "NetherLinkRemoved", 196805)
@@ -84,10 +87,15 @@ end
 -- Event Handlers
 --
 
+function mod:UNIT_SPELLCAST_SUCCEEDED(_, _, _, _, _, spellId)
+	if spellId == 196789 then -- Nether Link, also when the cast itself is lost
+		timers:CastStart(196805)
+		startTimer(196805, 32)
+	end
+end
+
 function mod:NetherLinkStart(args)
 	self:Message(196805, "Attention", "Info", CL.casting:format(args.spellName))
-	timers:CastStart(196805)
-	startTimer(196805, 32)
 end
 
 do
