@@ -518,7 +518,7 @@ end
 local function msg(...)
 	print("|cffff0000Tauri:|r |cffff00ffLittleWigs|r |cffff0000[|r|cff00ff00Modded by|r |cFFA330C9Lubos|r, |cff00ff00Tested by|r |cFFA330C9Peston|r|cffff0000]|r",...)
 end
-msg("|cFF00D1FF - Loaded version 2.0.0 |r")
+msg("|cFF00D1FF - Loaded version 2.1.0 |r")
 local debug_enabled = false
 local function debug(...)
   if debug_enabled then
