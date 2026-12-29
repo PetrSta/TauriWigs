@@ -48,6 +48,9 @@ local NetherLinkIconCount = 0
 local L = mod:GetLocale()
 if L then
 	L.interrupted = "%s interrupted %s (%.1fs left)!"
+	L.nether_link_ground = "{196805} (ground damage)"
+	L.nether_link_ground_desc = "Countdown from the end of the Nether Link cast until the links leave a damage zone on the ground (5 sec)."
+	L.nether_link_ground_icon = 196805
 end
 --------------------------------------------------------------------------------
 -- Initialization
@@ -57,6 +60,7 @@ function mod:GetOptions()
 	return {
 		{196805, "SAY"}, -- Nether Link
 		NetherLinkMarker,
+		"nether_link_ground", -- Nether Link: the damage zone on the ground
 		{196562, "PROXIMITY", "SAY"}, -- Volatile Magic
 		196392, -- Overcharge Mana
 	}
@@ -100,7 +104,7 @@ function mod:NetherLinkStart(args)
 end
 
 function mod:NetherLinkSuccess(args)
-	self:Bar(196805, 5, ("<%s>"):format(args.spellName)) -- until the links leave the damage zone on the ground
+	self:Bar("nether_link_ground", 5, ("<%s>"):format(args.spellName), L.nether_link_ground_icon) -- until the links leave the damage zone on the ground
 end
 
 do
