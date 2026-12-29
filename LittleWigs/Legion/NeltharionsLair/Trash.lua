@@ -41,7 +41,7 @@ local pullTimers = {
 	[90997] = {{183088, 7}}, -- Mightstone Breaker: Avalanche
 	[92612] = {{183088, 7}}, -- Mightstone Breaker: Avalanche
 	[113538] = {{183088, 7}}, -- Mightstone Breaker: Avalanche
-	[102404] = {{226347, 3}}, -- Stoneclaw Grubmaster: Stone Shatter
+	[102404] = {{226347, 3}, {183548, 10}}, -- Stoneclaw Grubmaster: Stone Shatter, Worm Call
 	[91000] = {{193505, 7}, {226296, 9}}, -- Vileshard Hulk: Fracture, Piercing Shards (always 2s after Fracture)
 	[102287] = {{226406, 3.5}, {201983, 10.5}}, -- Emberhusk Dominator: Ember Swipe, Frenzy
 	[113537] = {{226406, 3.5}, {201983, 10.5}}, -- Emberhusk Dominator: Ember Swipe, Frenzy
@@ -385,7 +385,11 @@ end
 
 function mod:StoneShatter(args)
 	if self:MobId(args.sourceGUID) == 102404 then -- Stoneclaw Hunters cast it too (every 12s)
+		local pullMissed = not mobBars[args.sourceGUID]
 		self:MobCast(args.spellId, args.sourceGUID)
+		if pullMissed then
+			self:MobBar(183548, args.sourceGUID, 6.9) -- Worm Call (6.9-7.0 after the first Stone Shatter)
+		end
 	end
 end
 
