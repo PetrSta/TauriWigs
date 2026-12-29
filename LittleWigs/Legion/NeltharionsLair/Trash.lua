@@ -41,6 +41,7 @@ local pullTimers = {
 	[90997] = {{183088, 7}}, -- Mightstone Breaker: Avalanche
 	[92612] = {{183088, 7}}, -- Mightstone Breaker: Avalanche
 	[113538] = {{183088, 7}}, -- Mightstone Breaker: Avalanche
+	[102404] = {{226347, 3}}, -- Stoneclaw Grubmaster: Stone Shatter
 	[91000] = {{193505, 7}, {226296, 9}}, -- Vileshard Hulk: Fracture, Piercing Shards (always 2s after Fracture)
 	[102287] = {{226406, 3.5}, {201983, 10.5}}, -- Emberhusk Dominator: Ember Swipe, Frenzy
 	[113537] = {{226406, 3.5}, {201983, 10.5}}, -- Emberhusk Dominator: Ember Swipe, Frenzy
@@ -58,6 +59,7 @@ local cooldowns = {
 	[193585] = {20, 2.5}, -- Bound (20.4-20.9, waits for the Jagged Disc in progress)
 	[202181] = {20, 2}, -- Stone Gaze (20.0)
 	[183548] = {30, 2}, -- Worm Call (30.0-30.1)
+	[226347] = {13, 2}, -- Stone Shatter (12.9-13.2)
 }
 
 -- These also show the cast after the next one (cast bar option)
@@ -111,6 +113,7 @@ function mod:GetOptions()
 		
 		--Stoneclaw Grubmaster--
 		183548, --Worm Call
+		226347, --Stone Shatter
 
 		--[[ Rockback Gnasher ]]--
 		{202181, "SAY"}, -- Stone Gaze
@@ -138,6 +141,7 @@ function mod:OnBossEnable()
 	self:Log("SPELL_CAST_START", "Frenzy", 201983)
 	self:Log("SPELL_CAST_START", "EmberSwipe", 226406)
 	self:Log("SPELL_CAST_START", "WormCall", 183548)
+	self:Log("SPELL_CAST_START", "StoneShatter", 226347)
 	self:Log("SPELL_CAST_START", "BarbedTongue", 183539)
 	self:Log("SPELL_CAST_START", "PiercingShards", 226296)
 	self:Log("SPELL_CAST_START", "Fracture", 193505)
@@ -377,6 +381,12 @@ end
 -- Stoneclaw Grubmaster
 function mod:WormCall(args)
 	self:MobCast(args.spellId, args.sourceGUID)
+end
+
+function mod:StoneShatter(args)
+	if self:MobId(args.sourceGUID) == 102404 then -- Stoneclaw Hunters cast it too (every 12s)
+		self:MobCast(args.spellId, args.sourceGUID)
+	end
 end
 
 -- Mightstone Breaker
